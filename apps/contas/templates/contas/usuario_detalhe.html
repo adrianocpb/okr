@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block titulo %}{{ usuario.nome_exibicao }}{% endblock %}
+
+{% block conteudo %}
+  {% if user.administrador %}<nav class="trilha" aria-label="Trilha"><a href="{% url 'contas:usuario_lista' %}">Usuários</a></nav>{% endif %}
+
+  <div class="cabecalho-pagina">
+    <h1>{{ usuario.nome_exibicao }}</h1>
+    {% if user.administrador %}
+      <div class="acoes">
+        <a class="botao botao--primario" href="{% url 'contas:usuario_editar' usuario.pk %}">Editar</a>
+        {% if usuario.is_active and usuario.email %}
+          <form method="post" action="{% url 'contas:usuario_redefinir_senha' usuario.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="botao">{% if usuario.has_usable_password %}Redefinir senha{% else %}Gerar senha{% endif %}</button>
+          </form>
+        {% endif %}
+        {% if usuario.pk != user.pk %}
+          <form method="post" action="{% url 'contas:usuario_ativo' usuario.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="ativo" value="{% if usuario.is_active %}0{% else %}1{% endif %}">
+            <button type="submit" class="botao">{% if usuario.is_active %}Desativar{% else %}Reativar{% endif %}</button>
+          </form>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+
+  {% if usuario.desativado %}
+    <p class="aviso aviso--neutro">Usuário desativado: não entra no sistema nem recebe novas responsabilidades. Os dados e o histórico continuam disponíveis.</p>
+  {% elif user.administrador and not usuario.email %}
+    <p class="aviso aviso--alerta">Este usuário ainda não entra no sistema porque está sem e-mail. Edite o cadastro para informar o e-mail e depois gere a senha.</p>
+  {% elif user.administrador and not usuario.has_usable_password %}
+    <p class="aviso aviso--neutro">Este usuário ainda não tem senha. Clique em Gerar senha para liberar o acesso.</p>
+  {% endif %}
+
+  <section class="cartao">
+    <h2>Dados</h2>
+    <dl class="situacao">
+      <dt>Nome</dt><dd>{{ usuario.nome_exibicao }}</dd>
+      <dt>E-mail</dt><dd>{{ usuario.email|default:"—" }}</dd>
+      <dt>Empresas</dt>
+      <dd>
+        {% for empresa in usuario.empresas_visiveis %}
+          <a href="{% url 'cadastros:empresa_detalhe' empresa.pk %}" class="selo selo--neutro" title="{{ empresa.nome }}">{{ empresa.sigla }}</a>
+        {% empty %}—{% endfor %}
+      </dd>
+      <dt>Perfil</dt><dd>{% if usuario.administrador %}Administrador (vê todas as empresas){% else %}Usuário{% endif %}</dd>
+      {% if user.administrador %}
+        <dt>Cadastrado em</dt><dd>{{ usuario.criado_em|date:"d/m/Y H:i" }}</dd>
+        <dt>Último acesso</dt><dd>{% if usuario.last_login %}{{ usuario.last_login|date:"d/m/Y H:i" }}{% else %}Ainda não acessou{% endif %}</dd>
+      {% endif %}
+      <dt>Situação</dt><dd>{% if usuario.desativado %}Desativado{% else %}Ativo{% endif %}</dd>
+    </dl>
+  </section>
+
+  <section class="cartao" aria-labelledby="titulo-responsabilidades">
+    <h2 id="titulo-responsabilidades">Responsabilidades</h2>
+    {% if responsabilidades.owner or responsabilidades.sponsor or responsabilidades.krs or responsabilidades.iniciativas %}
+      <table class="tabela tabela--compacta">
+        <thead><tr><th scope="col">Papel</th><th scope="col">Objetivo</th><th scope="col">Empresa</th><th scope="col">Ciclo</th><th scope="col">Status</th></tr></thead>
+        <tbody>
+          {% for objetivo in responsabilidades.owner %}
+            <tr><td>Owner</td><td><a href="{% url 'okrs:objetivo_detalhe' objetivo.pk %}">{{ objetivo.titulo }}</a></td><td>{{ objetivo.empresa.sigla }}</td><td>{{ objetivo.ciclo.rotulo }}</td><td>{% include "okrs/_status.html" %}</td></tr>
+          {% endfor %}
+          {% for objetivo in responsabilidades.sponsor %}
+            <tr><td>Sponsor</td><td><a href="{% url 'okrs:objetivo_detalhe' objetivo.pk %}">{{ objetivo.titulo }}</a></td><td>{{ objetivo.empresa.sigla }}</td><td>{{ objetivo.ciclo.rotulo }}</td><td>{% include "okrs/_status.html" %}</td></tr>
+          {% endfor %}
+          {% for iniciativa in responsabilidades.iniciativas %}
+            <tr><td>Responsável por iniciativa</td><td><a href="{% url 'okrs:iniciativa_detalhe' iniciativa.pk %}">{{ iniciativa.titulo }}</a> <span class="texto-suave">· {{ iniciativa.objetivo.titulo }}</span></td><td>{{ iniciativa.objetivo.empresa.sigla }}</td><td>{{ iniciativa.objetivo.ciclo.rotulo }}</td><td>{% include "okrs/_iniciativa_status.html" %}</td></tr>
+          {% endfor %}
+          {% for kr in responsabilidades.krs %}
+            <tr><td>Responsável por KR</td><td><a href="{% url 'okrs:kr_detalhe' kr.pk %}">{{ kr.titulo }}</a> <span class="texto-suave">· {{ kr.objetivo.titulo }}</span></td><td>{{ kr.objetivo.empresa.sigla }}</td><td>{{ kr.objetivo.ciclo.rotulo }}</td><td>{% include "okrs/_kr_status.html" %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="texto-suave">Nenhuma responsabilidade em objetivos.</p>
+    {% endif %}
+  </section>
+
+  {% if user.administrador %}{% include "core/_historico.html" %}{% endif %}
+{% endblock %}

@@ -199,7 +199,7 @@ okr/
 │   │   ├── banco/            #   utilidades, backup/restauração (isolado por motor de banco)
 │   │   └── management/commands/   # gerar_chave_backup, backup_banco, restaurar_banco, verificar_banco
 │   ├── auditoria/            # RegistroAlteracao (histórico estrutural)
-│   ├── cadastros/            # Empresa, Pessoa, vínculo pessoa-empresa, Ciclo
+│   ├── cadastros/            # Empresa, Ciclo
 │   ├── okrs/                 # Objetivo, VinculoObjetivo, ResultadoChave, Marco, Iniciativa
 │   │   └── dominio/          # progresso.py, situacao.py (Python puro)
 │   ├── acompanhamento/       # CheckIn, AtualizacaoIniciativa (somente inserção)
@@ -230,22 +230,21 @@ Empresa 1───N Ciclo (ANUAL | TRIMESTRAL; cada empresa tem os seus)
    │
 Empresa 1───N Objetivo N───1 Ciclo (da mesma empresa)
    │              │  │
-   │              │  ├─ owner   ───► Pessoa
-   │              │  ├─ sponsor ───► Pessoa
+   │              │  ├─ owner   ───► Usuario
+   │              │  ├─ sponsor ───► Usuario
    │              │  └─ VinculoObjetivo (anual ◄─── trimestral), N:N opcional, só na mesma empresa
    │              │
-   │              ├──1───N ResultadoChave ── responsavel ───► Pessoa
+   │              ├──1───N ResultadoChave ── responsavel ───► Usuario
    │              │            ├──1───N Marco (para KRs do tipo MARCOS)
    │              │            └──1───N CheckIn (somente inserção)
    │              │                         └── CheckInMarco (marcos concluídos no check-in)
    │              │
    │              └──1───N Iniciativa (objetivo obrigatório)
    │                           ├── IniciativaKR N───N ResultadoChave (zero ou mais KRs)
-   │                           ├── responsavel ───► Pessoa
+   │                           ├── responsavel ───► Usuario
    │                           └──1───N AtualizacaoIniciativa (somente inserção)
    │
-Pessoa N───N Empresa (VinculoPessoaEmpresa)
-Pessoa 0..1───0..1 Usuario (somente quando houver login)
+Usuario N───N Empresa (VinculoUsuarioEmpresa)
 
 RegistroAlteracao (auditoria): entidade, id, empresa, ação, diferenças (JSON), ator, data/hora
 ```

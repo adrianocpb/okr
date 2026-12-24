@@ -3,15 +3,17 @@
 Todos os services recebem um `Ator`, e todos os selectors de dados de empresa
 recebem um `EscopoAcesso`. Com login, o `Ator` vem do usuário autenticado; o
 `Ator.local()` fica para requisições sem usuário (por exemplo, nos testes de
-services). O escopo ainda cobre todas as empresas: a restrição por empresa e
-os perfis com permissões diferentes ficam para a etapa completa (E13).
+services). O Administrador acessa todas as empresas; os demais usuários, somente
+aquelas às quais estão vinculados.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from functools import wraps
 
+from django.core.exceptions import PermissionDenied
 from django.db.models import QuerySet
 
 
@@ -86,9 +88,23 @@ def ator_da_requisicao(request) -> Ator:
 
 
 def escopo_da_requisicao(request) -> EscopoAcesso:
-    """Empresas acessíveis. Por enquanto, todas para qualquer usuário autenticado.
+    """Empresas acessíveis: todas para o Administrador; para os demais, só as
+    vinculadas ao usuário. Sem usuário autenticado, nenhuma."""
+    usuario = getattr(request, "user", None)
+    if usuario is None or not usuario.is_authenticated:
+        return EscopoAcesso.restrito(())
+    if usuario.administrador:
+        return EscopoAcesso.todas()
+    return EscopoAcesso.restrito(usuario.vinculos.values_list("empresa_id", flat=True))
 
-    Na etapa completa de autenticação (E13), o escopo passa a derivar das
-    empresas autorizadas do usuário; views e services não precisam mudar.
-    """
-    return EscopoAcesso.todas()
+
+def somente_administrador(view):
+    """Usuário comum recebe "acesso negado" (403), e não um novo pedido de login."""
+
+    @wraps(view)
+    def _view(request, *args, **kwargs):
+        if not request.user.administrador:
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+
+    return _view

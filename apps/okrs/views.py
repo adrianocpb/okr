@@ -79,7 +79,7 @@ def objetivo_novo(request):
     escopo = escopo_da_requisicao(request)
     empresa_id = _inteiro(request.GET.get("empresa", ""))
     if empresa_id is None:
-        # Primeiro passo: escolher a empresa (ciclos e pessoas dependem dela).
+        # Primeiro passo: escolher a empresa (ciclos e usuários dependem dela).
         return render(
             request,
             "okrs/objetivo_escolher_empresa.html",

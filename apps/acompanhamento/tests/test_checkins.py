@@ -7,7 +7,6 @@ from django.core.exceptions import ValidationError
 from apps.acompanhamento import selectors, services
 from apps.acompanhamento.models import CheckIn
 from apps.auditoria.models import RegistroAlteracao
-from apps.cadastros import services as cadastros_services
 from apps.cadastros.tests import fabricas as cadastros
 from apps.cadastros.tests.fabricas import ATOR, TODAS
 from apps.core.acesso import EscopoAcesso
@@ -109,17 +108,17 @@ def test_ciclo_encerrado_exige_confirmacao_e_data_dentro_do_ciclo(kr):
     assert checkin.pk
 
 
-def test_autor_deve_ser_pessoa_ativa_da_empresa(alfa, kr):
-    externa = cadastros.pessoa(nome="Externa", empresas=[cadastros.empresa("Beta", "BET")])
+def test_autor_deve_ser_usuario_ativo_da_empresa(alfa, kr):
+    externa = cadastros.usuario(nome="Externa", empresas=[cadastros.empresa("Beta", "BET")])
     with pytest.raises(ValidationError) as erro:
         registrar(kr, autor_informado=externa)
-    assert "vinculada à empresa" in erro.value.message_dict["autor_informado"][0]
+    assert "vinculado à empresa" in erro.value.message_dict["autor_informado"][0]
 
-    cadastros_services.arquivar_pessoa(alfa.bruno.pk, versao=1, ator=ATOR, escopo=TODAS)
+    cadastros.desativar(alfa.bruno)
     alfa.bruno.refresh_from_db()
     with pytest.raises(ValidationError) as erro:
         registrar(kr, autor_informado=alfa.bruno)
-    assert "arquivada" in erro.value.message_dict["autor_informado"][0]
+    assert "desativado" in erro.value.message_dict["autor_informado"][0]
 
 
 def test_campos_obrigatorios_por_tipo(alfa):

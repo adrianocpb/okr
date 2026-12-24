@@ -12,7 +12,6 @@ from apps.acompanhamento import encerramento, services
 from apps.auditoria.models import RegistroAlteracao
 from apps.cadastros import services as cadastros
 from apps.cadastros.tests.fabricas import ATOR, TODAS
-from apps.contas import services as contas
 from apps.core.erros import ErroDeNegocio
 from apps.okrs import selectors as okrs_selectors
 from apps.okrs import services as okrs
@@ -284,10 +283,7 @@ def test_so_administrador_reabre(client, cliente_anonimo, alfa):
     objetivo = alfa.objetivo(ciclo=alfa.t1)
     ciclo = encerrar(alfa.t1, {objetivo: "0.4"})
     url = reverse("acompanhamento:ciclo_reabrir", args=[ciclo.pk])
-    usuario, _ = contas.criar_usuario(nome="Carla Comum", email="carla@exemplo.com")
-    usuario.deve_trocar_senha = False
-    usuario.save()
-    cliente_anonimo.force_login(usuario)
+    cliente_anonimo.force_login(alfa.ana)
 
     assert cliente_anonimo.post(url, {"motivo": "x", "versao": ciclo.versao}).status_code == 403
     detalhe = reverse("cadastros:ciclo_detalhe", args=[ciclo.pk])

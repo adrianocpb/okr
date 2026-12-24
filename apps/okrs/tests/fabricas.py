@@ -12,8 +12,8 @@ class Cenario:
 
     def __init__(self, nome="Alfa", sigla="ALF"):
         self.empresa = cadastros.empresa(nome=nome, sigla=sigla)
-        self.ana = cadastros.pessoa(nome=f"Ana {sigla}", empresas=[self.empresa])
-        self.bruno = cadastros.pessoa(nome=f"Bruno {sigla}", empresas=[self.empresa])
+        self.ana = cadastros.usuario(nome=f"Ana {sigla}", empresas=[self.empresa])
+        self.bruno = cadastros.usuario(nome=f"Bruno {sigla}", empresas=[self.empresa])
         self.anual = cadastros.ciclo_anual(self.empresa, 2026)
         self.t1 = cadastros.trimestre(self.anual, 1)
         self.t2 = cadastros.trimestre(self.anual, 2)

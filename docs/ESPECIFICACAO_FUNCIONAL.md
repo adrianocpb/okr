@@ -21,7 +21,7 @@ Oferecer uma aplicação web para cadastrar, organizar, acompanhar e analisar a 
 ### 1.2. Escopo da primeira versão (local)
 
 - Execução local na máquina do desenvolvedor, para desenvolvimento, validação funcional e testes.
-- Cadastros de empresas, pessoas e ciclos.
+- Cadastros de empresas, usuários e ciclos.
 - Objetivos, KRs, marcos, iniciativas, check-ins e atualizações de iniciativas.
 - Histórico de check-ins e histórico de alterações estruturais (auditoria).
 - Dashboard com filtros e alertas **visuais**.
@@ -68,14 +68,16 @@ Oferecer uma aplicação web para cadastrar, organizar, acompanhar e analisar a 
 | RF-05 | Filtrar as listagens e o dashboard por empresa. |
 | RF-06 | Nenhuma consulta pode misturar dados de empresas fora do escopo de acesso do usuário (ver seção 9). |
 
-### 3.2. Pessoas
+### 3.2. Usuários
+
+Cadastro único [Decidido em 24/12/2026]: não existe mais um cadastro de Pessoas separado do de Usuários.
 
 | ID | Requisito |
 |---|---|
-| RF-07 | Cadastrar pessoa com nome (obrigatório), e-mail (opcional e único quando informado) e empresas às quais está vinculada. Uma pessoa pode estar vinculada a várias empresas do grupo [Decidido em Q-02] e precisa estar vinculada a **ao menos uma** empresa [Decisão de implementação na E3: todas as responsabilidades exigem vínculo (Q-02b), e o isolamento por empresa depende dele]. Empresas arquivadas não recebem novos vínculos; vínculos existentes são mantidos. |
-| RF-08 | Editar e arquivar pessoa. Uma pessoa arquivada não pode receber novas responsabilidades, mas continua exibida nos registros históricos. |
-| RF-09 | Consultar as responsabilidades de uma pessoa: objetivos como Owner ou Sponsor, KRs e iniciativas como responsável. |
-| RF-10 | Pessoa é uma entidade de negócio, independente de conta de acesso. Uma pessoa pode existir sem login; quando houver autenticação, uma conta de usuário poderá ser associada a uma pessoa. |
+| RF-07 | Cadastrar usuário com nome, e-mail (único, usado para entrar), **empresas** (uma ou mais) e se é **Administrador**. A empresa é obrigatória para quem não é Administrador. Empresas arquivadas não recebem novos vínculos; vínculos existentes são mantidos. Só o Administrador cadastra e edita usuários e empresas. |
+| RF-08 | Editar, desativar e reativar usuário, e redefinir a senha. Um usuário desativado não entra no sistema nem recebe novas responsabilidades, mas continua exibido nos registros históricos. |
+| RF-09 | Consultar as responsabilidades de um usuário: objetivos como Owner ou Sponsor, KRs e iniciativas como responsável. Colegas das mesmas empresas podem consultar; o histórico do cadastro é só do Administrador. |
+| RF-10 | **O que cada um vê**: o usuário só vê e altera ciclos, objetivos, KRs, iniciativas e auditoria das empresas às quais está vinculado. O Administrador vê todas. Para ser Owner, Sponsor ou responsável, qualquer usuário (inclusive Administrador) precisa estar vinculado à empresa. |
 
 ### 3.3. Ciclos
 
@@ -172,7 +174,7 @@ RF-57 (24/12/2026): a tela **Atualizar KRs** registra vários check-ins de uma v
 | RNF-09 | Erros apresentados ao usuário com mensagem compreensível; detalhes técnicos apenas em log. |
 | RNF-10 | Edição concorrente protegida por bloqueio otimista (nenhuma alteração sobrescreve outra sem aviso). |
 | RNF-11 | Testes automatizados de regras de negócio, persistência e interface (ver Plano §3). |
-| RNF-12 | Navegação consistente: menu fixo com Painel, Objetivos, Ciclos, Empresas, Pessoas; layout base único reaproveitado pelos módulos. |
+| RNF-12 | Navegação consistente: menu fixo com Painel, Ciclos, Objetivos, Empresas, Usuários; layout base único reaproveitado pelos módulos. |
 | RNF-13 | Telas de listagem com resposta inferior a 1 s em ambiente local para até 10 empresas [Decidido em Q-16], 2.000 objetivos e 50.000 check-ins (os dois últimos números são margem de segurança proposta). |
 | RNF-14 | Acessibilidade básica: rótulos nos campos, contraste adequado e situação não indicada apenas por cor (sempre com texto ou ícone). |
 
@@ -186,18 +188,17 @@ RF-57 (24/12/2026): a tela **Atualizar KRs** registra vários check-ins de uma v
 Empresa 1───N Ciclo
 Empresa 1───N Objetivo N───1 Ciclo (da mesma empresa)
 Ciclo(trimestral) N───1 Ciclo(anual) (da mesma empresa)
-Objetivo N───1 Pessoa (Owner)
-Objetivo N───1 Pessoa (Sponsor)
+Objetivo N───1 Usuario (Owner)
+Objetivo N───1 Usuario (Sponsor)
 Objetivo(anual) N───N Objetivo(trimestral)   via VinculoObjetivo
-Objetivo 1───N ResultadoChave N───1 Pessoa (Responsável)
+Objetivo 1───N ResultadoChave N───1 Usuario (Responsável)
 ResultadoChave 1───N Marco
 ResultadoChave 1───N CheckIn N───N Marco (marcos concluídos, via CheckInMarco)
 CheckIn 0..1───1 CheckIn (retificação → original)
 Objetivo 1───N Iniciativa N───N ResultadoChave   via IniciativaKR (zero ou mais KRs)
-Iniciativa N───1 Pessoa (Responsável)
+Iniciativa N───1 Usuario (Responsável)
 Iniciativa 1───N AtualizacaoIniciativa
-Pessoa N───N Empresa   via VinculoPessoaEmpresa
-Pessoa 0..1───0..1 Usuario   (quando houver autenticação)
+Usuario N───N Empresa   via VinculoUsuarioEmpresa
 RegistroAlteracao N───1 (qualquer entidade auditada)
 ```
 
@@ -207,7 +208,7 @@ Todos os registros possuem: `id`, `criado_em`, `atualizado_em`. As entidades edi
 
 **Empresa**: nome (único), sigla (única), arquivada.
 
-**Pessoa**: nome, e-mail (opcional, único), empresas vinculadas, arquivada, usuário associado (futuro).
+**Usuario**: nome, e-mail (único, usado para entrar), empresas vinculadas, administrador, ativo.
 
 **Ciclo**: **empresa**, tipo (ANUAL | TRIMESTRAL), ano, trimestre (1–4, só trimestral), data de início, data de fim, ciclo anual (só trimestral), situação.
 
@@ -244,11 +245,11 @@ Todos os registros possuem: `id`, `criado_em`, `atualizado_em`. As entidades edi
 Regras complementares:
 
 1. A mesma pessoa pode ter papéis diferentes em objetivos, KRs e iniciativas distintos (por exemplo, Owner de um objetivo, Sponsor de outro e responsável por KRs de um terceiro).
-2. Somente pessoas **ativas** podem ser atribuídas a novas responsabilidades.
+2. Somente usuários **ativos** podem ser atribuídas a novas responsabilidades.
 3. Owner e Sponsor do mesmo objetivo **podem ser a mesma pessoa**; nesse caso a tela exibe um aviso. [Decidido em Q-05]
 4. Uma pessoa pode estar vinculada a várias empresas do grupo [Decidido em Q-02]. Para ser Owner, Sponsor ou responsável, a pessoa **precisa estar vinculada à empresa do objetivo**. [Decidido em Q-02b]
 5. Toda troca de Owner, Sponsor ou responsável é registrada na auditoria.
-6. Arquivar uma pessoa não remove suas responsabilidades atuais; o sistema gera um alerta "responsável inativo" (ver 7.6).
+6. Desativar um usuário não remove suas responsabilidades atuais; o sistema gera um alerta "responsável inativo" (ver 7.6).
 
 ---
 
@@ -372,7 +373,7 @@ Os alertas são apenas visuais; nenhuma notificação é enviada.
 | ID | Requisito |
 |---|---|
 | RS-01 | Login individual (sem contas compartilhadas). |
-| RS-02 | Autorização por papéis e permissões. Dois perfis [Decidido em Q-13]: **Administrador** (acesso total, incluindo cadastros e usuários) e **Usuário** (acesso somente às empresas autorizadas; permissões detalhadas pendentes em Q-13b). |
+| RS-02 | Autorização por papéis e permissões. Dois perfis [Decidido em Q-13]: **Administrador** (acesso total, incluindo cadastros e usuários) e **Usuário** (acesso somente às empresas vinculadas; nelas, cria e atualiza ciclos, objetivos, KRs e iniciativas [Decidido em 24/12/2026]). |
 | RS-03 | Controle de acesso por empresa aplicado no servidor: o usuário só vê e altera dados das empresas autorizadas. |
 | RS-04 | Todas as rotas de dados exigem autenticação; operações de escrita verificam permissão no servidor. |
 | RS-05 | Auditoria registra o usuário autenticado. |
@@ -438,5 +439,5 @@ Ocultar botões ou menus **não** é considerado controle de acesso.
 
 | ID | Dúvida | Proposta atual | Necessária antes de |
 |---|---|---|---|
-| Q-13b | O que o perfil **Usuário** pode fazer? Criar objetivos e KRs e alterar metas, ou apenas registrar check-ins e atualizações? | Registrar check-ins e atualizações de iniciativas e consultar, nas empresas autorizadas; cadastros estruturais e metas ficam com o Administrador. | E13 |
+| Q-13b | O que o perfil **Usuário** pode fazer? Criar objetivos e KRs e alterar metas, ou apenas registrar check-ins e atualizações? | Decidido em 24/12/2026: nas empresas vinculadas, faz tudo, menos cadastrar empresas e usuários, excluir objetivos e reabrir ciclos, que são do Administrador. | E13 |
 | Q-14b | Qual provedor corporativo (Microsoft Entra ID ou Google Workspace)? Haverá conta administrativa local de contingência? | Decidir antes da E13. | E13 |

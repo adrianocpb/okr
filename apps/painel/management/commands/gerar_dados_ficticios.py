@@ -9,12 +9,14 @@ import random
 from datetime import date, timedelta
 from decimal import Decimal
 
+from django.contrib.auth.hashers import make_password
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
 from apps.acompanhamento.models import CheckIn
-from apps.cadastros.models import Ciclo, Empresa, Pessoa, VinculoPessoaEmpresa
+from apps.cadastros.models import Ciclo, Empresa
+from apps.contas.models import Usuario, VinculoUsuarioEmpresa
 from apps.core.datas import fim_do_periodo, somar_meses
 from apps.core.texto import chave_busca
 from apps.okrs.models import Iniciativa, Objetivo, ResultadoChave
@@ -23,7 +25,7 @@ STATUS = ["no_ritmo", "no_ritmo", "atencao", "em_risco", "concluido"]
 
 
 class Command(BaseCommand):
-    help = "Gera dados fictícios (empresas, pessoas, ciclos, objetivos, KRs e check-ins)."
+    help = "Gera dados fictícios (empresas, usuarios, ciclos, objetivos, KRs e check-ins)."
 
     def add_arguments(self, parser):
         parser.add_argument("--empresas", type=int, default=10)
@@ -65,19 +67,23 @@ class Command(BaseCommand):
             )
             for n in range(1, opcoes["empresas"] + 1)
         )
-        pessoas_por_empresa = {}
+        usuarios_por_empresa = {}
         for empresa in empresas:
-            pessoas = Pessoa.objects.bulk_create(
-                Pessoa(
+            usuarios = Usuario.objects.bulk_create(
+                Usuario(
+                    # Sem senha: existem só como responsáveis na demonstração.
+                    username=f"{empresa.sigla}-{n}@exemplo.com".lower(),
+                    email=f"{empresa.sigla}-{n}@exemplo.com".lower(),
+                    password=make_password(None),
                     nome=f"Pessoa {empresa.sigla}-{n}",
                     chave_nome=chave_busca(f"Pessoa {empresa.sigla}-{n}"),
                 )
                 for n in range(1, 6)
             )
-            VinculoPessoaEmpresa.objects.bulk_create(
-                VinculoPessoaEmpresa(pessoa=pessoa, empresa=empresa) for pessoa in pessoas
+            VinculoUsuarioEmpresa.objects.bulk_create(
+                VinculoUsuarioEmpresa(usuario=usuario, empresa=empresa) for usuario in usuarios
             )
-            pessoas_por_empresa[empresa.pk] = pessoas
+            usuarios_por_empresa[empresa.pk] = usuarios
 
         ciclos_por_empresa = {}
         inicio_ano = date(hoje.year, 1, 1)
@@ -106,7 +112,7 @@ class Command(BaseCommand):
         objetivos = []
         for n in range(opcoes["objetivos"]):
             empresa = empresas[n % len(empresas)]
-            pessoas = pessoas_por_empresa[empresa.pk]
+            usuarios = usuarios_por_empresa[empresa.pk]
             titulo = f"Objetivo fictício {n + 1}"
             objetivos.append(
                 Objetivo(
@@ -114,8 +120,8 @@ class Command(BaseCommand):
                     ciclo=aleatorio.choice(ciclos_por_empresa[empresa.pk]),
                     titulo=titulo,
                     chave_titulo=chave_busca(titulo),
-                    owner=aleatorio.choice(pessoas),
-                    sponsor=aleatorio.choice(pessoas),
+                    owner=aleatorio.choice(usuarios),
+                    sponsor=aleatorio.choice(usuarios),
                     status="ativo",
                 )
             )
@@ -129,7 +135,7 @@ class Command(BaseCommand):
                     "objetivo": objetivo,
                     "titulo": titulo,
                     "chave_titulo": chave_busca(titulo),
-                    "responsavel": aleatorio.choice(pessoas_por_empresa[objetivo.empresa_id]),
+                    "responsavel": aleatorio.choice(usuarios_por_empresa[objetivo.empresa_id]),
                 }
                 if k % 3 == 2:
                     krs.append(

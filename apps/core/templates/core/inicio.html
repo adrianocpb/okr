@@ -20,7 +20,7 @@
     <h2 id="titulo-atalhos">Cadastros</h2>
     <div class="acoes">
       <a class="botao" href="{% url 'cadastros:empresa_lista' %}">Empresas</a>
-      <a class="botao" href="{% url 'cadastros:pessoa_lista' %}">Pessoas</a>
+      {% if user.administrador %}<a class="botao" href="{% url 'contas:usuario_lista' %}">Usuários</a>{% endif %}
       <a class="botao" href="{% url 'cadastros:ciclo_lista' %}">Ciclos</a>
     </div>
   </section>

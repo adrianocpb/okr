@@ -28,8 +28,8 @@
   {% if objetivo.mesma_pessoa_owner_sponsor %}
     <p class="aviso aviso--alerta">Owner e Sponsor são a mesma pessoa.</p>
   {% endif %}
-  {% if objetivo.owner.arquivado or objetivo.sponsor.arquivado %}
-    <p class="aviso aviso--alerta">Há responsável arquivado neste objetivo. Considere atribuir outra pessoa.</p>
+  {% if objetivo.owner.desativado or objetivo.sponsor.desativado %}
+    <p class="aviso aviso--alerta">Há responsável desativado neste objetivo. Considere atribuir outro usuário.</p>
   {% endif %}
 
   <section class="cartao">
@@ -37,10 +37,10 @@
     <dl class="situacao">
       <dt>Empresa</dt><dd><a href="{% url 'cadastros:empresa_detalhe' objetivo.empresa.pk %}">{{ objetivo.empresa }}</a></dd>
       <dt>Ciclo</dt><dd><a href="{% url 'cadastros:ciclo_detalhe' objetivo.ciclo.pk %}">{{ objetivo.ciclo.rotulo }}</a> <span class="texto-suave">({{ objetivo.ciclo.periodo }})</span></dd>
-      <dt>Owner {% include "core/_papel_info.html" with papel="owner" %}</dt><dd><a href="{% url 'cadastros:pessoa_detalhe' objetivo.owner.pk %}">{{ objetivo.owner.nome }}</a>{% if objetivo.owner.arquivado %} <span class="selo selo--neutro">arquivada</span>{% endif %}</dd>
-      <dt>Sponsor {% include "core/_papel_info.html" with papel="sponsor" %}</dt><dd><a href="{% url 'cadastros:pessoa_detalhe' objetivo.sponsor.pk %}">{{ objetivo.sponsor.nome }}</a>{% if objetivo.sponsor.arquivado %} <span class="selo selo--neutro">arquivada</span>{% endif %}</dd>
+      <dt>Owner {% include "core/_papel_info.html" with papel="owner" %}</dt><dd><a href="{% url 'contas:usuario_detalhe' objetivo.owner.pk %}">{{ objetivo.owner.nome }}</a>{% if objetivo.owner.desativado %} <span class="selo selo--neutro">desativado</span>{% endif %}</dd>
+      <dt>Sponsor {% include "core/_papel_info.html" with papel="sponsor" %}</dt><dd><a href="{% url 'contas:usuario_detalhe' objetivo.sponsor.pk %}">{{ objetivo.sponsor.nome }}</a>{% if objetivo.sponsor.desativado %} <span class="selo selo--neutro">desativado</span>{% endif %}</dd>
       <dt>Status</dt><dd>{% include "okrs/_status.html" %}</dd>
-      {% if objetivo.ciclo.fechado and objetivo.nota is not None %}<dt>Nota</dt><dd><strong class="nota">{{ objetivo.nota }}</strong></dd>{% endif %}
+      {% if objetivo.ciclo.fechado and objetivo.nota is not None %}<dt>Nota</dt><dd><strong class="nota-obtida">{{ objetivo.nota }}</strong></dd>{% endif %}
       {% if objetivo.ciclo.fechado and objetivo.aprendizado %}<dt>Aprendizado</dt><dd>{{ objetivo.aprendizado|linebreaksbr }}</dd>{% endif %}
       {% if objetivo.comentario_status %}<dt>Comentário do status</dt><dd>{{ objetivo.comentario_status|linebreaksbr }}</dd>{% endif %}
     </dl>

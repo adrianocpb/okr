@@ -7,7 +7,6 @@ from django.urls import reverse
 from apps.acompanhamento import services as acompanhamento
 from apps.auditoria.models import RegistroAlteracao
 from apps.cadastros.tests.fabricas import ATOR, TODAS
-from apps.contas import services as contas
 from apps.okrs.models import Iniciativa, Marco, Objetivo, ResultadoChave, VinculoObjetivo
 from apps.okrs.tests.fabricas import Cenario
 
@@ -40,11 +39,8 @@ def checkin(kr):
 
 
 @pytest.fixture
-def cliente_comum(cliente_anonimo):
-    usuario, _ = contas.criar_usuario(nome="Carla Comum", email="carla@exemplo.com")
-    usuario.deve_trocar_senha = False
-    usuario.save()
-    cliente_anonimo.force_login(usuario)
+def cliente_comum(cliente_anonimo, alfa):
+    cliente_anonimo.force_login(alfa.ana)
     return cliente_anonimo
 
 

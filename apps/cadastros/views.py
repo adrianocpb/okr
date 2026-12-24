@@ -4,8 +4,9 @@ from django.views.decorators.http import require_POST
 
 from apps.auditoria.selectors import historico_legivel
 from apps.cadastros import selectors, services
-from apps.cadastros.forms import EmpresaForm, PessoaForm
-from apps.core.acesso import ator_da_requisicao, escopo_da_requisicao
+from apps.cadastros.forms import EmpresaForm
+from apps.contas.selectors import usuarios_da_empresa
+from apps.core.acesso import ator_da_requisicao, escopo_da_requisicao, somente_administrador
 from apps.core.views_apoio import alternar_arquivamento as _alternar_arquivamento
 from apps.core.views_apoio import executar as _executar
 from apps.core.views_apoio import filtros as _filtros
@@ -41,7 +42,7 @@ def empresa_detalhe(request, pk):
         "cadastros/empresa_detalhe.html",
         {
             "empresa": empresa,
-            "pessoas": selectors.pessoas_da_empresa(escopo, empresa),
+            "usuarios": usuarios_da_empresa(escopo, empresa),
             "ciclos": selectors.ciclos_da_empresa(escopo, empresa),
             "total_objetivos": okrs_selectors.listar_objetivos(
                 escopo, empresa_id=empresa.pk
@@ -51,6 +52,7 @@ def empresa_detalhe(request, pk):
     )
 
 
+@somente_administrador
 def empresa_nova(request):
     form = EmpresaForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
@@ -69,6 +71,7 @@ def empresa_nova(request):
     return render(request, "cadastros/empresa_form.html", {"form": form, "empresa": None})
 
 
+@somente_administrador
 def empresa_editar(request, pk):
     escopo = escopo_da_requisicao(request)
     empresa = selectors.obter_empresa(escopo, pk)
@@ -92,6 +95,7 @@ def empresa_editar(request, pk):
     return render(request, "cadastros/empresa_form.html", {"form": form, "empresa": empresa})
 
 
+@somente_administrador
 @require_POST
 def empresa_arquivar(request, pk):
     escopo, ator = escopo_da_requisicao(request), ator_da_requisicao(request)
@@ -103,6 +107,7 @@ def empresa_arquivar(request, pk):
     return redirect("cadastros:empresa_detalhe", pk=pk)
 
 
+@somente_administrador
 @require_POST
 def empresa_reativar(request, pk):
     escopo, ator = escopo_da_requisicao(request), ator_da_requisicao(request)
@@ -112,117 +117,3 @@ def empresa_reativar(request, pk):
         "Empresa reativada.",
     )
     return redirect("cadastros:empresa_detalhe", pk=pk)
-
-
-# ----------------------------------------------------------------- pessoas
-
-
-def pessoa_lista(request):
-    escopo = escopo_da_requisicao(request)
-    filtros, filtros_qs = _filtros(request, "busca", "situacao", "empresa")
-    situacao = filtros["situacao"] if filtros["situacao"] in selectors.SITUACOES else "ativas"
-    empresa_id = int(filtros["empresa"]) if filtros["empresa"].isdigit() else None
-    pessoas = selectors.listar_pessoas(
-        escopo, situacao=situacao, busca=filtros["busca"], empresa_id=empresa_id
-    )
-    return render(
-        request,
-        "cadastros/pessoa_lista.html",
-        {
-            "pagina": _pagina(request, pessoas),
-            "busca": filtros["busca"],
-            "situacao": situacao,
-            "situacoes": selectors.SITUACOES,
-            "empresa_id": empresa_id,
-            "empresas": selectors.listar_empresas(escopo, situacao="todas"),
-            "filtros_qs": filtros_qs,
-        },
-    )
-
-
-def pessoa_detalhe(request, pk):
-    escopo = escopo_da_requisicao(request)
-    pessoa = selectors.obter_pessoa(escopo, pk)
-    return render(
-        request,
-        "cadastros/pessoa_detalhe.html",
-        {
-            "pessoa": pessoa,
-            "responsabilidades": okrs_selectors.responsabilidades_da_pessoa(escopo, pessoa),
-            "historico": historico_legivel(pessoa),
-        },
-    )
-
-
-def pessoa_nova(request):
-    escopo = escopo_da_requisicao(request)
-    inicial = {}
-    if request.GET.get("empresa", "").isdigit():
-        inicial["empresas"] = [int(request.GET["empresa"])]
-    form = PessoaForm(request.POST or None, initial=inicial, escopo=escopo)
-    if request.method == "POST" and form.is_valid():
-        pessoa = _executar(
-            form,
-            lambda: services.criar_pessoa(
-                nome=form.cleaned_data["nome"],
-                email=form.cleaned_data["email"] or None,
-                empresas_ids=[e.pk for e in form.cleaned_data["empresas"]],
-                ator=ator_da_requisicao(request),
-                escopo=escopo,
-            ),
-        )
-        if pessoa:
-            messages.success(request, f"Pessoa {pessoa.nome} cadastrada.")
-            return redirect("cadastros:pessoa_detalhe", pk=pessoa.pk)
-    return render(request, "cadastros/pessoa_form.html", {"form": form, "pessoa": None})
-
-
-def pessoa_editar(request, pk):
-    escopo = escopo_da_requisicao(request)
-    pessoa = selectors.obter_pessoa(escopo, pk)
-    inicial = {
-        "nome": pessoa.nome,
-        "email": pessoa.email or "",
-        "empresas": [e.pk for e in pessoa.empresas_visiveis],
-        "versao": pessoa.versao,
-    }
-    form = PessoaForm(request.POST or None, initial=inicial, escopo=escopo, pessoa=pessoa)
-    if request.method == "POST" and form.is_valid():
-        atualizada = _executar(
-            form,
-            lambda: services.atualizar_pessoa(
-                pk,
-                nome=form.cleaned_data["nome"],
-                email=form.cleaned_data["email"] or None,
-                empresas_ids=[e.pk for e in form.cleaned_data["empresas"]],
-                versao=form.cleaned_data["versao"] or 0,
-                ator=ator_da_requisicao(request),
-                escopo=escopo,
-            ),
-        )
-        if atualizada:
-            messages.success(request, f"Pessoa {atualizada.nome} atualizada.")
-            return redirect("cadastros:pessoa_detalhe", pk=pk)
-    return render(request, "cadastros/pessoa_form.html", {"form": form, "pessoa": pessoa})
-
-
-@require_POST
-def pessoa_arquivar(request, pk):
-    escopo, ator = escopo_da_requisicao(request), ator_da_requisicao(request)
-    _alternar_arquivamento(
-        request,
-        lambda versao: services.arquivar_pessoa(pk, versao=versao, ator=ator, escopo=escopo),
-        "Pessoa arquivada. Os registros e o histórico foram preservados.",
-    )
-    return redirect("cadastros:pessoa_detalhe", pk=pk)
-
-
-@require_POST
-def pessoa_reativar(request, pk):
-    escopo, ator = escopo_da_requisicao(request), ator_da_requisicao(request)
-    _alternar_arquivamento(
-        request,
-        lambda versao: services.reativar_pessoa(pk, versao=versao, ator=ator, escopo=escopo),
-        "Pessoa reativada.",
-    )
-    return redirect("cadastros:pessoa_detalhe", pk=pk)

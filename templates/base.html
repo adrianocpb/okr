@@ -43,12 +43,11 @@
       <a class="navegacao__item" href="{{ url_atualizar }}"{% if request.path == url_atualizar %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="atualizar" %}<span class="navegacao__rotulo">Atualizar KRs</span></a>
       <p class="navegacao__grupo">Cadastros</p>
       <a class="navegacao__item" href="{% url 'cadastros:empresa_lista' %}"{% if '/empresas/' in request.path %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="empresa" %}<span class="navegacao__rotulo">Empresas</span></a>
-      <a class="navegacao__item" href="{% url 'cadastros:pessoa_lista' %}"{% if '/pessoas/' in request.path %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="pessoas" %}<span class="navegacao__rotulo">Pessoas</span></a>
-      <p class="navegacao__grupo">Sistema</p>
-      <a class="navegacao__item" href="{% url 'auditoria:auditoria_lista' %}"{% if '/auditoria/' in request.path %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="auditoria" %}<span class="navegacao__rotulo">Auditoria</span></a>
       {% if user.administrador %}
         <a class="navegacao__item" href="{% url 'contas:usuario_lista' %}"{% if '/usuarios/' in request.path %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="pessoas" %}<span class="navegacao__rotulo">Usuários</span></a>
       {% endif %}
+      <p class="navegacao__grupo">Sistema</p>
+      <a class="navegacao__item" href="{% url 'auditoria:auditoria_lista' %}"{% if '/auditoria/' in request.path %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="auditoria" %}<span class="navegacao__rotulo">Auditoria</span></a>
       {% url 'core:inicio' as url_inicio %}
       <a class="navegacao__item" href="{{ url_inicio }}"{% if request.path == url_inicio %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="sistema" %}<span class="navegacao__rotulo">Situação do sistema</span></a>
     </nav>

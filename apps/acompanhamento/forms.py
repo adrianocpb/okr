@@ -6,10 +6,18 @@ from apps.acompanhamento.models import CheckIn
 from apps.cadastros.models import Ciclo
 from apps.core.formularios import CampoVersao
 from apps.okrs import selectors as okrs
-from apps.okrs.forms import CampoPessoa, CampoValor, _decimal_para_formulario
+from apps.okrs.forms import CampoUsuario, CampoValor, _decimal_para_formulario
 from apps.okrs.models import Iniciativa, Marco, ResultadoChave
 
 Tipo = ResultadoChave.TipoMedicao
+
+
+def _autor_inicial(registro: ResultadoChave | Iniciativa, usuario) -> int:
+    """Quem está logado, se for da empresa; senão, o responsável pelo KR ou iniciativa."""
+    empresa_id = registro.objetivo.empresa_id
+    if usuario is not None and usuario.vinculos.filter(empresa_id=empresa_id).exists():
+        return usuario.pk
+    return registro.responsavel_id
 
 
 class CheckInForm(forms.Form):
@@ -48,11 +56,10 @@ class CheckInForm(forms.Form):
     proximos_passos = forms.CharField(
         label="Próximos passos", required=False, widget=forms.Textarea(attrs={"rows": 2})
     )
-    autor_informado = CampoPessoa(
+    autor_informado = CampoUsuario(
         label="Quem está registrando",
         queryset=None,
         empty_label="Selecione…",
-        help_text="Sem login, a autoria é informada e aparece como não verificada.",
     )
     confirmar_ciclo_encerrado = forms.BooleanField(
         label="Confirmo o registro de um check-in após o fim do ciclo",
@@ -70,17 +77,18 @@ class CheckInForm(forms.Form):
         kr: ResultadoChave,
         hoje: date,
         original: CheckIn | None = None,
+        usuario=None,
         **kwargs,
     ):
         ciclo = kr.objetivo.ciclo
         inicial = kwargs.setdefault("initial", {})
         inicial.setdefault("data_referencia", min(hoje, ciclo.data_fim))
-        inicial.setdefault("autor_informado", kr.responsavel_id)
+        inicial.setdefault("autor_informado", _autor_inicial(kr, usuario))
         if original is not None:
             inicial.update(self._inicial_da_retificacao(original))
         super().__init__(*args, **kwargs)
 
-        self.fields["autor_informado"].queryset = okrs.pessoas_para_responsabilidade(
+        self.fields["autor_informado"].queryset = okrs.usuarios_para_responsabilidade(
             kr.objetivo.empresa
         )
         if kr.unidade:
@@ -143,20 +151,19 @@ class AtualizacaoIniciativaForm(forms.Form):
     proximos_passos = forms.CharField(
         label="Próximos passos", required=False, widget=forms.Textarea(attrs={"rows": 2})
     )
-    autor_informado = CampoPessoa(
+    autor_informado = CampoUsuario(
         label="Quem está registrando",
         queryset=None,
         empty_label="Selecione…",
-        help_text="Sem login, a autoria é informada e aparece como não verificada.",
     )
 
-    def __init__(self, *args, iniciativa: Iniciativa, hoje: date, **kwargs):
+    def __init__(self, *args, iniciativa: Iniciativa, hoje: date, usuario=None, **kwargs):
         inicial = kwargs.setdefault("initial", {})
         inicial.setdefault("data_referencia", hoje)
         inicial.setdefault("status", iniciativa.status)
-        inicial.setdefault("autor_informado", iniciativa.responsavel_id)
+        inicial.setdefault("autor_informado", _autor_inicial(iniciativa, usuario))
         super().__init__(*args, **kwargs)
-        self.fields["autor_informado"].queryset = okrs.pessoas_para_responsabilidade(
+        self.fields["autor_informado"].queryset = okrs.usuarios_para_responsabilidade(
             iniciativa.objetivo.empresa
         )
 

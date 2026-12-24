@@ -4,7 +4,7 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
-from apps.cadastros.models import Pessoa
+from apps.contas.models import Usuario
 from apps.core.models import ModeloSomenteInsercao
 from apps.okrs.dominio import progresso as dominio
 from apps.okrs.models import Iniciativa, Marco, ResultadoChave
@@ -43,7 +43,7 @@ class CheckIn(ModeloSomenteInsercao):
     # Autoria: sem login, a pessoa é apenas informada (não verificada). Com login,
     # o usuário autenticado também é registrado.
     autor_informado = models.ForeignKey(
-        Pessoa, on_delete=models.PROTECT, related_name="checkins", verbose_name="autor informado"
+        Usuario, on_delete=models.PROTECT, related_name="checkins", verbose_name="autor informado"
     )
     registrado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -154,7 +154,7 @@ class AtualizacaoIniciativa(ModeloSomenteInsercao):
     dificuldades = models.TextField("dificuldades ou impedimentos", blank=True)
     proximos_passos = models.TextField("próximos passos", blank=True)
     autor_informado = models.ForeignKey(
-        Pessoa,
+        Usuario,
         on_delete=models.PROTECT,
         related_name="atualizacoes_iniciativa",
         verbose_name="autor informado",

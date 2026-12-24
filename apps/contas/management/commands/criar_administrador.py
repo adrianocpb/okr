@@ -2,6 +2,7 @@ from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.contas import services
+from apps.core.acesso import Ator
 
 
 class Command(BaseCommand):
@@ -16,7 +17,12 @@ class Command(BaseCommand):
 
     def handle(self, *args, email, nome, **options):
         try:
-            usuario, senha = services.criar_usuario(nome=nome, email=email, administrador=True)
+            usuario, senha = services.criar_usuario(
+                nome=nome,
+                email=email,
+                administrador=True,
+                ator=Ator.comando("criar_administrador"),
+            )
         except ValidationError as erro:
             raise CommandError(" ".join(erro.messages)) from erro
         self.stdout.write(f"Administrador criado: {usuario.email}")

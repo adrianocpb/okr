@@ -7,7 +7,8 @@ from django.db.models import Max, Q
 from apps.auditoria.models import RegistroAlteracao
 from apps.auditoria.services import registrar_alteracao
 from apps.cadastros import selectors as cadastros
-from apps.cadastros.models import Ciclo, Pessoa
+from apps.cadastros.models import Ciclo
+from apps.contas.models import Usuario
 from apps.core import services
 from apps.core.acesso import Ator, EscopoAcesso
 from apps.core.erros import ErroDeNegocio
@@ -42,7 +43,7 @@ def _resolver_referencias(dados: dict) -> dict:
         resolvidos["ciclo"] = Ciclo.objects.get(pk=resolvidos["ciclo"])
     for campo in ("owner", "sponsor"):
         if isinstance(resolvidos.get(campo), int):
-            resolvidos[campo] = Pessoa.objects.get(pk=resolvidos[campo])
+            resolvidos[campo] = Usuario.objects.get(pk=resolvidos[campo])
     return resolvidos
 
 
@@ -223,7 +224,7 @@ CAMPOS_KR = (
 def _dados_kr(dados: dict) -> dict:
     filtrados = {k: v for k, v in dados.items() if k in CAMPOS_KR}
     if isinstance(filtrados.get("responsavel"), int):
-        filtrados["responsavel"] = Pessoa.objects.get(pk=filtrados["responsavel"])
+        filtrados["responsavel"] = Usuario.objects.get(pk=filtrados["responsavel"])
     if filtrados.get("regra") is None and "regra" in filtrados:
         filtrados["regra"] = ""
     return filtrados
@@ -301,7 +302,7 @@ CAMPOS_INICIATIVA = (
 def _dados_iniciativa(dados: dict) -> dict:
     filtrados = {k: v for k, v in dados.items() if k in CAMPOS_INICIATIVA}
     if isinstance(filtrados.get("responsavel"), int):
-        filtrados["responsavel"] = Pessoa.objects.get(pk=filtrados["responsavel"])
+        filtrados["responsavel"] = Usuario.objects.get(pk=filtrados["responsavel"])
     return filtrados
 
 

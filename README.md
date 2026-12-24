@@ -138,7 +138,7 @@ Para desfazer uma restauração, restaure o arquivo `antes-restauracao-*.okrbak`
 config/            configuração do projeto (settings por ambiente, URLs)
 apps/core/         núcleo: serviços genéricos, acesso, erros, backup (banco/ isola o SQLite)
 apps/auditoria/    histórico de alterações estruturais (somente inserção)
-apps/cadastros/    empresas, pessoas, vínculos pessoa ↔ empresa e ciclos (anuais e trimestrais)
+apps/cadastros/    empresas e ciclos (anuais e trimestrais)
 apps/contas/       modelo de usuário (login corporativo em etapa futura)
 templates/         layout base
 static/            CSS e bibliotecas servidas localmente

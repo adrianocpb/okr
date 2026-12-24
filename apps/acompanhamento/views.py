@@ -27,7 +27,7 @@ def checkin_novo(request, kr_pk):
     escopo = escopo_da_requisicao(request)
     kr = okrs.obter_kr(escopo, kr_pk)
     hoje = timezone.localdate()
-    form = CheckInForm(request.POST or None, kr=kr, hoje=hoje)
+    form = CheckInForm(request.POST or None, kr=kr, hoje=hoje, usuario=request.user)
     if request.method == "POST" and form.is_valid():
         checkin = executar(
             form,
@@ -56,7 +56,9 @@ def checkin_retificar(request, pk):
         raise AcessoNegado()
     kr = okrs.obter_kr(escopo, original.kr_id)
     hoje = timezone.localdate()
-    form = CheckInForm(request.POST or None, kr=kr, hoje=hoje, original=original)
+    form = CheckInForm(
+        request.POST or None, kr=kr, hoje=hoje, original=original, usuario=request.user
+    )
     if request.method == "POST" and form.is_valid():
         checkin = executar(
             form,
@@ -193,7 +195,9 @@ def atualizacao_nova(request, iniciativa_pk):
     escopo = escopo_da_requisicao(request)
     iniciativa = okrs.obter_iniciativa(escopo, iniciativa_pk)
     hoje = timezone.localdate()
-    form = AtualizacaoIniciativaForm(request.POST or None, iniciativa=iniciativa, hoje=hoje)
+    form = AtualizacaoIniciativaForm(
+        request.POST or None, iniciativa=iniciativa, hoje=hoje, usuario=request.user
+    )
     if request.method == "POST" and form.is_valid():
         atualizacao = executar(
             form,

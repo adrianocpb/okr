@@ -2,7 +2,7 @@ import logging
 
 from django.shortcuts import render
 
-from apps.core.erros import ErroDeNegocio
+from apps.core.erros import AcessoNegado, ErroDeNegocio
 
 logger = logging.getLogger("okr")
 
@@ -21,7 +21,7 @@ class ErroDeNegocioMiddleware:
         return self.get_response(request)
 
     def process_exception(self, request, exception):
-        if not isinstance(exception, ErroDeNegocio):
+        if not isinstance(exception, ErroDeNegocio | AcessoNegado):
             return None
         logger.info("Erro de negócio em %s: %s", request.path, exception.mensagem)
         return render(

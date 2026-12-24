@@ -7,7 +7,6 @@ from django.core.exceptions import ValidationError
 from apps.auditoria.models import RegistroAlteracao
 from apps.auditoria.selectors import historico_legivel
 from apps.auditoria.services import historico_do_objeto
-from apps.cadastros import services as cadastros_services
 from apps.cadastros.tests import fabricas as cadastros
 from apps.cadastros.tests.fabricas import ATOR, TODAS
 from apps.core.acesso import EscopoAcesso
@@ -61,12 +60,12 @@ def test_criar_kr_numerico_com_frequencia_quinzenal_padrao(alfa, objetivo):
 
 
 def test_responsavel_do_kr_precisa_ser_da_empresa_e_ativo(alfa, objetivo):
-    de_fora = cadastros.pessoa(nome="Externa", empresas=[cadastros.empresa("Beta", "BET")])
+    de_fora = cadastros.usuario(nome="Externa", empresas=[cadastros.empresa("Beta", "BET")])
 
     with pytest.raises(ValidationError) as erro:
         alfa.kr(objetivo, responsavel=de_fora)
 
-    assert "vinculada à empresa" in erro.value.message_dict["responsavel"][0]
+    assert "vinculado à empresa" in erro.value.message_dict["responsavel"][0]
 
 
 # ------------------------------------------------- validação da medição
@@ -193,9 +192,9 @@ def test_objetivo_do_kr_nao_muda(alfa, objetivo):
     assert kr.objetivo == objetivo
 
 
-def test_responsavel_arquivado_nao_trava_edicao_de_outros_campos(alfa, objetivo):
+def test_responsavel_desativado_nao_trava_edicao_de_outros_campos(alfa, objetivo):
     kr = alfa.kr(objetivo, responsavel=alfa.bruno)
-    cadastros_services.arquivar_pessoa(alfa.bruno.pk, versao=1, ator=ATOR, escopo=TODAS)
+    cadastros.desativar(alfa.bruno)
 
     kr = services.atualizar_kr(kr.pk, dados={"titulo": "Novo"}, versao=1, ator=ATOR, escopo=TODAS)
 
@@ -266,7 +265,7 @@ def test_escopo_restrito_nao_ve_kr_de_outra_empresa(alfa, objetivo):
 def test_responsabilidades_incluem_krs(alfa, objetivo):
     alfa.kr(objetivo, responsavel=alfa.bruno)
 
-    papeis = selectors.responsabilidades_da_pessoa(TODAS, alfa.bruno)
+    papeis = selectors.responsabilidades_do_usuario(TODAS, alfa.bruno)
 
     assert [kr.titulo for kr in papeis["krs"]] == ["Novos clientes"]
 

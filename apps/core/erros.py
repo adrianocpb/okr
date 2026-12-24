@@ -29,8 +29,15 @@ class PermissaoNegada(ErroDeNegocio):
         super().__init__(mensagem)
 
 
-class AcessoNegado(ErroDeNegocio):
+class AcessoNegado(Exception):
+    """Registro inexistente ou de empresa fora do escopo do usuário.
+
+    Não é um ErroDeNegocio de propósito: as telas que mostram erros de negócio como
+    mensagem não a capturam, e a resposta é sempre "não encontrado".
+    """
+
     status_http = 404  # não revela a existência de registros de outras empresas
 
     def __init__(self, mensagem: str = "Registro não encontrado."):
         super().__init__(mensagem)
+        self.mensagem = mensagem
