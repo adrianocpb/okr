@@ -9,42 +9,59 @@
     <a class="botao botao--primario" href="{% url 'contas:usuario_novo' %}">{% include "_icone.html" with nome="mais" %}Novo usuário</a>
   </div>
 
-  <table class="tabela">
-    <thead>
-      <tr>
-        <th scope="col">Nome</th>
-        <th scope="col">E-mail</th>
-        <th scope="col">Perfil</th>
-        <th scope="col">Último acesso</th>
-        <th scope="col">Situação</th>
-        <th scope="col">Ações</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for usuario in usuarios %}
+  <form method="get" class="filtros" role="search" aria-label="Filtrar usuários">
+    <label>Buscar
+      <input type="search" name="busca" value="{{ busca }}" placeholder="Nome ou e-mail">
+    </label>
+    <label>Empresa
+      <select name="empresa">
+        <option value="">Todas</option>
+        {% for empresa in empresas %}
+          <option value="{{ empresa.pk }}"{% if empresa.pk == empresa_id %} selected{% endif %}>{{ empresa.sigla }}{% if empresa.arquivado %} (arquivada){% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Situação
+      <select name="situacao">
+        {% for valor, rotulo in situacoes.items %}
+          <option value="{{ valor }}"{% if valor == situacao %} selected{% endif %}>{{ rotulo }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="botao botao--primario">{% include "_icone.html" with nome="filtro" %}Filtrar</button>
+    {% if busca or empresa_id or situacao != "ativos" %}<a class="botao botao--fantasma" href="{% url 'contas:usuario_lista' %}">Limpar filtros</a>{% endif %}
+  </form>
+
+  {% if pagina.object_list %}
+    <table class="tabela">
+      <thead>
         <tr>
-          <td><div class="usuario"><span class="avatar avatar--{{ usuario.pk|tom_avatar }}" aria-hidden="true">{{ usuario.nome_exibicao|iniciais }}</span><strong>{{ usuario.nome_exibicao }}</strong></div></td>
-          <td>{{ usuario.email }}</td>
-          <td>{% if usuario.administrador %}Administrador{% else %}Usuário{% endif %}</td>
-          <td>{% if usuario.last_login %}{{ usuario.last_login|date:"d/m/Y H:i" }}{% elif usuario.deve_trocar_senha %}Ainda não acessou{% else %}—{% endif %}</td>
-          <td>{% if usuario.is_active %}<span class="selo selo--ok">Ativo</span>{% else %}<span class="selo selo--neutro">Desativado</span>{% endif %}</td>
-          <td class="tabela__acoes">
-            {% if usuario.is_active %}
-              <form method="post" action="{% url 'contas:usuario_redefinir_senha' usuario.pk %}">
-                {% csrf_token %}
-                <button type="submit" class="botao botao--fantasma">Redefinir senha</button>
-              </form>
-            {% endif %}
-            {% if usuario.pk != request.user.pk %}
-              <form method="post" action="{% url 'contas:usuario_ativo' usuario.pk %}">
-                {% csrf_token %}
-                <input type="hidden" name="ativo" value="{% if usuario.is_active %}0{% else %}1{% endif %}">
-                <button type="submit" class="botao botao--fantasma">{% if usuario.is_active %}Desativar{% else %}Reativar{% endif %}</button>
-              </form>
-            {% endif %}
-          </td>
+          <th scope="col">Nome</th>
+          <th scope="col">E-mail</th>
+          <th scope="col">Empresas</th>
+          <th scope="col">Perfil</th>
+          <th scope="col">Último acesso</th>
+          <th scope="col">Situação</th>
         </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {% for usuario in pagina.object_list %}
+          <tr>
+            <td><div class="usuario"><span class="avatar avatar--{{ usuario.pk|tom_avatar }}" aria-hidden="true">{{ usuario.nome_exibicao|iniciais }}</span><a href="{% url 'contas:usuario_detalhe' usuario.pk %}"><strong>{{ usuario.nome_exibicao }}</strong></a></div></td>
+            <td>{{ usuario.email|default:"—" }}</td>
+            <td>{% for empresa in usuario.empresas_visiveis %}<span class="selo selo--neutro" title="{{ empresa.nome }}">{{ empresa.sigla }}</span> {% empty %}{% if usuario.administrador %}<span class="texto-suave">Todas</span>{% else %}—{% endif %}{% endfor %}</td>
+            <td>{% if usuario.administrador %}Administrador{% else %}Usuário{% endif %}</td>
+            <td>{% if usuario.last_login %}{{ usuario.last_login|date:"d/m/Y H:i" }}{% else %}Ainda não acessou{% endif %}</td>
+            <td>{% if not usuario.is_active %}<span class="selo selo--neutro">Desativado</span>{% elif not usuario.email or not usuario.has_usable_password %}<span class="selo selo--alerta">Sem acesso</span>{% else %}<span class="selo selo--ok">Ativo</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% include "core/_paginacao.html" %}
+  {% else %}
+    <p class="vazio">
+      {% if busca or empresa_id or situacao != "ativos" %}Nenhum usuário encontrado com esses filtros.
+      {% else %}Nenhum usuário cadastrado ainda. <a href="{% url 'contas:usuario_novo' %}">Cadastre o primeiro usuário</a>.{% endif %}
+    </p>
+  {% endif %}
 {% endblock %}

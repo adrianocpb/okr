@@ -54,62 +54,6 @@ class Empresa(ModeloArquivavel):
         super().validate_unique(exclude={*(exclude or ()), "chave_nome"})
 
 
-class Pessoa(ModeloArquivavel):
-    """Pessoa que pode assumir responsabilidades em OKRs (independe de login).
-
-    Pode estar vinculada a várias empresas do grupo (Q-02).
-    """
-
-    nome = models.CharField("nome", max_length=150)
-    email = models.EmailField(
-        "e-mail",
-        null=True,
-        blank=True,
-        unique=True,
-        error_messages={"unique": "Já existe uma pessoa com este e-mail."},
-    )
-    empresas = models.ManyToManyField(
-        Empresa,
-        through="VinculoPessoaEmpresa",
-        related_name="pessoas",
-        verbose_name="empresas",
-    )
-    chave_nome = models.CharField(max_length=150, editable=False, db_index=True)
-
-    campos_nao_auditados = frozenset({"chave_nome"})
-
-    class Meta:
-        verbose_name = "pessoa"
-        verbose_name_plural = "pessoas"
-        ordering = ["chave_nome", "id"]
-
-    def __str__(self):
-        return self.nome
-
-    def clean(self):
-        self.nome = espacos_simples(self.nome)
-        self.email = (self.email or "").strip().lower() or None
-        self.chave_nome = chave_busca(self.nome)
-
-
-class VinculoPessoaEmpresa(models.Model):
-    pessoa = models.ForeignKey(Pessoa, on_delete=models.PROTECT, related_name="vinculos")
-    empresa = models.ForeignKey(Empresa, on_delete=models.PROTECT, related_name="vinculos")
-    criado_em = models.DateTimeField("vinculado em", auto_now_add=True)
-
-    class Meta:
-        verbose_name = "vínculo de pessoa com empresa"
-        verbose_name_plural = "vínculos de pessoas com empresas"
-        constraints = [
-            models.UniqueConstraint(
-                fields=["pessoa", "empresa"], name="vinculo_pessoa_empresa_unico"
-            )
-        ]
-
-    def __str__(self):
-        return f"{self.pessoa} em {self.empresa.sigla}"
-
-
 class Ciclo(ModeloArquivavel):
     """Ciclo de OKRs de uma empresa (Q-03: cada empresa tem os seus).
 

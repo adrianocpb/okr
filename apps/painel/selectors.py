@@ -135,7 +135,7 @@ def _alertas_de_kr(kr: ResultadoChave) -> list[Alerta]:
             dias = situacao.dias_em_atraso
             texto = f"{kr.titulo} — atrasado há {dias} dia{'s' if dias != 1 else ''}"
             alertas.append(Alerta(GRAVIDADE_MEDIA, "Check-in atrasado", texto, *url, empresa))
-    if kr.responsavel.arquivado:
+    if kr.responsavel.desativado:
         alertas.append(
             Alerta(GRAVIDADE_BAIXA, "Responsável inativo", f"KR: {kr.titulo}", *url, empresa)
         )
@@ -150,7 +150,7 @@ def _alertas_de_objetivo(objetivo: Objetivo, krs: list[ResultadoChave]) -> list[
         kr.status == ResultadoChave.Status.ATIVO for kr in krs
     ):
         alertas.append(Alerta(GRAVIDADE_BAIXA, "Objetivo sem KR", objetivo.titulo, *url, empresa))
-    if objetivo.owner.arquivado or objetivo.sponsor.arquivado:
+    if objetivo.owner.desativado or objetivo.sponsor.desativado:
         alertas.append(
             Alerta(
                 GRAVIDADE_BAIXA,
@@ -167,7 +167,7 @@ def _alertas_de_iniciativas(objetivo_ids: list[int], hoje: date) -> list[Alerta]
     iniciativas = (
         Iniciativa.objects.filter(objetivo_id__in=objetivo_ids)
         .exclude(status__in=Iniciativa.STATUS_ENCERRADOS)
-        .filter(Q(prazo__lt=hoje) | Q(responsavel__arquivado_em__isnull=False))
+        .filter(Q(prazo__lt=hoje) | Q(responsavel__is_active=False))
         .select_related("objetivo__empresa", "responsavel")
     )
     alertas = []
@@ -177,7 +177,7 @@ def _alertas_de_iniciativas(objetivo_ids: list[int], hoje: date) -> list[Alerta]
         if iniciativa.atrasada_em(hoje):
             texto = f"{iniciativa.titulo} — prazo {iniciativa.prazo:%d/%m/%Y}"
             alertas.append(Alerta(GRAVIDADE_MEDIA, "Iniciativa atrasada", texto, *url, empresa))
-        if iniciativa.responsavel.arquivado:
+        if iniciativa.responsavel.desativado:
             alertas.append(
                 Alerta(
                     GRAVIDADE_BAIXA,

@@ -1,20 +1,23 @@
-from functools import wraps
-
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_not_required
 from django.core.cache import cache
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_POST
 
-from apps.contas import services
+from apps.auditoria.selectors import historico_legivel
+from apps.cadastros import selectors as cadastros
+from apps.contas import selectors, services
 from apps.contas.forms import EntrarForm, TrocarSenhaForm, UsuarioForm
 from apps.contas.models import Usuario
-from apps.core.formularios import aplicar_erros
+from apps.core.acesso import ator_da_requisicao, escopo_da_requisicao, somente_administrador
+from apps.core.erros import ErroDeNegocio
+from apps.core.views_apoio import executar, filtros, inteiro, pagina
+from apps.okrs import selectors as okrs
 
 # Limitação de tentativas de login: após LIMITE_TENTATIVAS erros seguidos para o
 # mesmo e-mail ou o mesmo endereço, novas tentativas ficam bloqueadas por
@@ -109,36 +112,89 @@ def trocar_senha(request):
 # ---------------------------------------------------------------- administração
 
 
-def somente_administrador(view):
-    """Usuário comum recebe "acesso negado" (403), e não um novo pedido de login."""
-
-    @wraps(view)
-    def _view(request, *args, **kwargs):
-        if not request.user.administrador:
-            raise PermissionDenied
-        return view(request, *args, **kwargs)
-
-    return _view
-
-
 @somente_administrador
 def usuario_lista(request):
-    usuarios = Usuario.objects.order_by("-is_active", "first_name", "last_name", "email")
-    return render(request, "contas/usuario_lista.html", {"usuarios": usuarios})
+    escopo = escopo_da_requisicao(request)
+    valores, filtros_qs = filtros(request, "busca", "situacao", "empresa")
+    situacao = valores["situacao"] if valores["situacao"] in selectors.SITUACOES else "ativos"
+    empresa_id = inteiro(valores["empresa"])
+    usuarios = selectors.listar_usuarios(
+        escopo, situacao=situacao, busca=valores["busca"], empresa_id=empresa_id
+    )
+    return render(
+        request,
+        "contas/usuario_lista.html",
+        {
+            "pagina": pagina(request, usuarios),
+            "busca": valores["busca"],
+            "situacao": situacao,
+            "situacoes": selectors.SITUACOES,
+            "empresa_id": empresa_id,
+            "empresas": cadastros.listar_empresas(escopo, situacao="todas"),
+            "filtros_qs": filtros_qs,
+        },
+    )
+
+
+def usuario_detalhe(request, pk):
+    """Visível também a colegas das mesmas empresas (Owner, Sponsor e responsáveis têm
+    link para cá). Edição, senha e histórico ficam só com o Administrador."""
+    escopo = escopo_da_requisicao(request)
+    usuario = selectors.obter_usuario(escopo, pk)
+    return render(
+        request,
+        "contas/usuario_detalhe.html",
+        {
+            "usuario": usuario,
+            "responsabilidades": okrs.responsabilidades_do_usuario(escopo, usuario),
+            "historico": historico_legivel(usuario) if request.user.administrador else None,
+        },
+    )
 
 
 @somente_administrador
 @never_cache
 def usuario_novo(request):
-    form = UsuarioForm(request.POST or None)
+    inicial = {}
+    if request.GET.get("empresa", "").isdigit():
+        inicial["empresas"] = [int(request.GET["empresa"])]
+    form = UsuarioForm(request.POST or None, initial=inicial)
     if request.method == "POST" and form.is_valid():
-        try:
-            usuario, senha = services.criar_usuario(**form.cleaned_data)
-        except ValidationError as erro:
-            aplicar_erros(form, erro)
-        else:
-            return _mostrar_senha(request, usuario, senha, nova_conta=True)
-    return render(request, "contas/usuario_form.html", {"form": form})
+        criado = executar(
+            form,
+            lambda: services.criar_usuario(**form.dados(), ator=ator_da_requisicao(request)),
+        )
+        if criado:
+            return _mostrar_senha(request, *criado, nova_conta=True)
+    return render(request, "contas/usuario_form.html", {"form": form, "usuario": None})
+
+
+@somente_administrador
+def usuario_editar(request, pk):
+    usuario = selectors.obter_usuario(escopo_da_requisicao(request), pk)
+    inicial = {
+        "nome": usuario.nome,
+        "email": usuario.email,
+        "administrador": usuario.administrador,
+        "empresas": [e.pk for e in usuario.empresas_visiveis],
+        "versao": usuario.versao,
+    }
+    form = UsuarioForm(request.POST or None, initial=inicial, usuario=usuario)
+    if request.method == "POST" and form.is_valid():
+        atualizado = executar(
+            form,
+            lambda: services.atualizar_usuario(
+                # Cópia nova: se algo for recusado, a tela mantém os dados gravados.
+                Usuario.objects.get(pk=pk),
+                **form.dados(),
+                versao=form.cleaned_data["versao"] or 0,
+                ator=ator_da_requisicao(request),
+            ),
+        )
+        if atualizado:
+            messages.success(request, f"Usuário {atualizado.nome} atualizado.")
+            return redirect("contas:usuario_detalhe", pk=pk)
+    return render(request, "contas/usuario_form.html", {"form": form, "usuario": usuario})
 
 
 @somente_administrador
@@ -146,7 +202,12 @@ def usuario_novo(request):
 @never_cache
 def usuario_redefinir_senha(request, pk):
     usuario = get_object_or_404(Usuario, pk=pk)
-    return _mostrar_senha(request, usuario, services.redefinir_senha(usuario), nova_conta=False)
+    try:
+        senha = services.redefinir_senha(usuario)
+    except ValidationError as erro:
+        messages.error(request, " ".join(erro.messages))
+        return redirect("contas:usuario_detalhe", pk=pk)
+    return _mostrar_senha(request, usuario, senha, nova_conta=False)
 
 
 @somente_administrador
@@ -155,13 +216,15 @@ def usuario_ativo(request, pk):
     usuario = get_object_or_404(Usuario, pk=pk)
     ativo = request.POST.get("ativo") == "1"
     try:
-        services.definir_ativo(usuario, ativo, por=request.user)
+        services.definir_ativo(usuario, ativo, ator=ator_da_requisicao(request))
     except ValidationError as erro:
         messages.error(request, " ".join(erro.messages))
+    except ErroDeNegocio as erro:
+        messages.error(request, erro.mensagem)
     else:
         situacao = "reativada" if ativo else "desativada"
         messages.success(request, f"Conta de {usuario.nome_exibicao} {situacao}.")
-    return redirect("contas:usuario_lista")
+    return redirect("contas:usuario_detalhe", pk=pk)
 
 
 def _mostrar_senha(request, usuario, senha, *, nova_conta):

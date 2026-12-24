@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.acompanhamento import services as acompanhamento
-from apps.cadastros import services as cadastros_services
+from apps.cadastros.tests import fabricas as cadastros
 from apps.cadastros.tests.fabricas import ATOR, TODAS
 from apps.core.acesso import EscopoAcesso
 from apps.okrs import services as okrs_services
@@ -190,7 +190,7 @@ def test_alertas_de_objetivo_iniciativa_e_responsavel(alfa):
     checkin(alfa.kr(com_kr), "190", "no_ritmo")
     alfa.iniciativa(com_kr, titulo="Iniciativa vencida", prazo=date(2026, 6, 1))
     alfa.iniciativa(com_kr, titulo="Iniciativa no prazo", prazo=date(2026, 7, 1))
-    cadastros_services.arquivar_pessoa(alfa.bruno.pk, versao=1, ator=ATOR, escopo=TODAS)
+    cadastros.desativar(alfa.bruno)
 
     alertas = tipos_de_alerta()
 

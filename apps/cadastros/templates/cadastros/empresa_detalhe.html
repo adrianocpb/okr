@@ -7,6 +7,7 @@
 
   <div class="cabecalho-pagina">
     <h1>{{ empresa.nome }} <span class="texto-suave">({{ empresa.sigla }})</span></h1>
+    {% if user.administrador %}
     <div class="acoes">
       {% if not empresa.arquivado %}
         <a class="botao botao--primario" href="{% url 'cadastros:empresa_editar' empresa.pk %}">Editar</a>
@@ -23,6 +24,7 @@
         </form>
       {% endif %}
     </div>
+    {% endif %}
   </div>
 
   {% if empresa.arquivado %}
@@ -44,23 +46,23 @@
     </dl>
   </section>
 
-  <section class="cartao" aria-labelledby="titulo-pessoas">
+  <section class="cartao" aria-labelledby="titulo-usuarios">
     <div class="cabecalho-secao">
-      <h2 id="titulo-pessoas">Pessoas vinculadas</h2>
-      {% if not empresa.arquivado %}<a class="botao" href="{% url 'cadastros:pessoa_nova' %}?empresa={{ empresa.pk }}">{% include "_icone.html" with nome="mais" %}Nova pessoa nesta empresa</a>{% endif %}
+      <h2 id="titulo-usuarios">Usuários vinculados</h2>
+      {% if user.administrador and not empresa.arquivado %}<a class="botao" href="{% url 'contas:usuario_novo' %}?empresa={{ empresa.pk }}">{% include "_icone.html" with nome="mais" %}Novo usuário nesta empresa</a>{% endif %}
     </div>
-    {% if pessoas %}
+    {% if usuarios %}
       <ul class="lista-simples">
-        {% for pessoa in pessoas %}
+        {% for usuario in usuarios %}
           <li>
-            <a href="{% url 'cadastros:pessoa_detalhe' pessoa.pk %}">{{ pessoa.nome }}</a>
-            {% if pessoa.email %}<span class="texto-suave">· {{ pessoa.email }}</span>{% endif %}
-            {% if pessoa.arquivado %}<span class="selo selo--neutro">Arquivada</span>{% endif %}
+            <a href="{% url 'contas:usuario_detalhe' usuario.pk %}">{{ usuario.nome }}</a>
+            {% if usuario.email %}<span class="texto-suave">· {{ usuario.email }}</span>{% endif %}
+            {% if usuario.desativado %}<span class="selo selo--neutro">Desativado</span>{% endif %}
           </li>
         {% endfor %}
       </ul>
     {% else %}
-      <p class="texto-suave">Nenhuma pessoa vinculada.</p>
+      <p class="texto-suave">Nenhum usuário vinculado.</p>
     {% endif %}
   </section>
 

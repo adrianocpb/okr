@@ -53,29 +53,29 @@ def test_owner_e_sponsor_podem_ser_a_mesma_pessoa(alfa):
 
 def test_responsavel_precisa_estar_vinculado_a_empresa(alfa):
     beta = cadastros.empresa(nome="Beta", sigla="BET")
-    de_fora = cadastros.pessoa(nome="Carla", empresas=[beta])
+    de_fora = cadastros.usuario(nome="Carla", empresas=[beta])
 
     with pytest.raises(ValidationError) as erro:
         alfa.objetivo(owner=de_fora)
 
     assert erro.value.message_dict["owner"] == [
-        "A pessoa precisa estar vinculada à empresa do objetivo."
+        "O usuário precisa estar vinculado à empresa do objetivo."
     ]
 
 
-def test_pessoa_arquivada_nao_recebe_nova_responsabilidade(alfa):
-    cadastros_services.arquivar_pessoa(alfa.bruno.pk, versao=1, ator=ATOR, escopo=TODAS)
+def test_usuario_desativado_nao_recebe_nova_responsabilidade(alfa):
+    cadastros.desativar(alfa.bruno)
     alfa.bruno.refresh_from_db()
 
     with pytest.raises(ValidationError) as erro:
         alfa.objetivo(sponsor=alfa.bruno)
 
-    assert "arquivada" in erro.value.message_dict["sponsor"][0]
+    assert "desativado" in erro.value.message_dict["sponsor"][0]
 
 
-def test_responsavel_arquivado_depois_nao_impede_editar_outros_campos(alfa):
+def test_responsavel_desativado_depois_nao_impede_editar_outros_campos(alfa):
     objetivo = alfa.objetivo()
-    cadastros_services.arquivar_pessoa(alfa.bruno.pk, versao=1, ator=ATOR, escopo=TODAS)
+    cadastros.desativar(alfa.bruno)
 
     objetivo = services.atualizar_objetivo(
         objetivo.pk, dados={"titulo": "Novo título"}, versao=1, ator=ATOR, escopo=TODAS
@@ -329,11 +329,11 @@ def test_filtros_de_objetivos(alfa):
     assert titulos(busca="operacao") == ["Expandir operação"]
 
 
-def test_responsabilidades_da_pessoa(alfa):
+def test_responsabilidades_do_usuario(alfa):
     alfa.objetivo(titulo="Objetivo 1", owner=alfa.ana, sponsor=alfa.bruno)
     alfa.objetivo(titulo="Objetivo 2", owner=alfa.bruno, sponsor=alfa.ana)
 
-    papeis = selectors.responsabilidades_da_pessoa(TODAS, alfa.ana)
+    papeis = selectors.responsabilidades_do_usuario(TODAS, alfa.ana)
 
     assert [o.titulo for o in papeis["owner"]] == ["Objetivo 1"]
     assert [o.titulo for o in papeis["sponsor"]] == ["Objetivo 2"]

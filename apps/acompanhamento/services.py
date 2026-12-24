@@ -7,7 +7,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.acompanhamento.models import AtualizacaoIniciativa, CheckIn, CheckInMarco
-from apps.cadastros.models import Pessoa
+from apps.contas.models import Usuario
 from apps.core import services as core_services
 from apps.core.acesso import Ator, EscopoAcesso
 from apps.core.erros import ErroDeNegocio
@@ -107,7 +107,7 @@ def _gravar(kr: ResultadoChave, dados: dict, ator: Ator, retifica: CheckIn | Non
 def _resolver_autor(dados: dict) -> dict:
     dados = dict(dados)
     if isinstance(dados.get("autor_informado"), int):
-        dados["autor_informado"] = Pessoa.objects.get(pk=dados["autor_informado"])
+        dados["autor_informado"] = Usuario.objects.get(pk=dados["autor_informado"])
     return dados
 
 

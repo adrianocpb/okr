@@ -60,7 +60,7 @@ def test_pagina_inicial_mostra_aviso_sem_conexao(rf, monkeypatch):
 
     monkeypatch.setattr(connection, "ensure_connection", falhar)
     requisicao = rf.get(reverse("core:inicio"))
-    requisicao.user = Usuario(username="admin@exemplo.com", first_name="Admin")
+    requisicao.user = Usuario(username="admin@exemplo.com", nome="Admin")
 
     html = views.inicio(requisicao).content.decode()
 

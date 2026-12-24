@@ -5,7 +5,7 @@
 {% block conteudo %}
   <div class="cabecalho-pagina">
     <h1>Empresas</h1>
-    <a class="botao botao--primario" href="{% url 'cadastros:empresa_nova' %}">{% include "_icone.html" with nome="mais" %}Nova empresa</a>
+    {% if user.administrador %}    <a class="botao botao--primario" href="{% url 'cadastros:empresa_nova' %}">{% include "_icone.html" with nome="mais" %}Nova empresa</a>{% endif %}
   </div>
 
   <form method="get" class="filtros" role="search" aria-label="Filtrar empresas">
@@ -29,7 +29,7 @@
         <tr>
           <th scope="col">Sigla</th>
           <th scope="col">Nome</th>
-          <th scope="col" class="numero">Pessoas ativas</th>
+          <th scope="col" class="numero">Usuários ativos</th>
           <th scope="col">Situação</th>
         </tr>
       </thead>
@@ -38,7 +38,7 @@
           <tr>
             <td><a href="{% url 'cadastros:empresa_detalhe' empresa.pk %}"><strong>{{ empresa.sigla }}</strong></a></td>
             <td>{{ empresa.nome }}</td>
-            <td class="numero">{{ empresa.total_pessoas }}</td>
+            <td class="numero">{{ empresa.total_usuarios }}</td>
             <td>{% if empresa.arquivado %}<span class="selo selo--neutro">Arquivada</span>{% else %}<span class="selo selo--ok">Ativa</span>{% endif %}</td>
           </tr>
         {% endfor %}
@@ -48,7 +48,7 @@
   {% else %}
     <p class="vazio">
       {% if busca or situacao != "ativas" %}Nenhuma empresa encontrada com esses filtros.
-      {% else %}Nenhuma empresa cadastrada ainda. <a href="{% url 'cadastros:empresa_nova' %}">Cadastre a primeira empresa</a>.{% endif %}
+      {% else %}Nenhuma empresa cadastrada ainda. {% if user.administrador %}<a href="{% url 'cadastros:empresa_nova' %}">Cadastre a primeira empresa</a>.{% endif %}{% endif %}
     </p>
   {% endif %}
 {% endblock %}

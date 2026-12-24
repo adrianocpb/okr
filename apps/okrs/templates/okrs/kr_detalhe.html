@@ -19,8 +19,8 @@
   {% if objetivo.ciclo.fechado %}
     <p class="aviso aviso--neutro">O ciclo <a href="{% url 'cadastros:ciclo_detalhe' objetivo.ciclo.pk %}">{{ objetivo.ciclo.rotulo }}</a> foi encerrado com nota e não aceita mais mudanças.</p>
   {% endif %}
-  {% if kr.responsavel.arquivado %}
-    <p class="aviso aviso--alerta">O responsável por este KR está arquivado. Considere atribuir outra pessoa.</p>
+  {% if kr.responsavel.desativado %}
+    <p class="aviso aviso--alerta">O responsável por este KR está desativado. Considere atribuir outro usuário.</p>
   {% endif %}
   {% if kr.tipo_medicao == "marcos" and not marcos %}
     <p class="aviso aviso--alerta">Este KR é medido por marcos, mas ainda não tem marcos cadastrados.</p>
@@ -81,7 +81,7 @@
     <h2>Dados</h2>
     <dl class="situacao">
       <dt>Objetivo</dt><dd><a href="{% url 'okrs:objetivo_detalhe' objetivo.pk %}">{{ objetivo.titulo }}</a> <span class="texto-suave">({{ objetivo.empresa.sigla }} · {{ objetivo.ciclo.rotulo }})</span></dd>
-      <dt>Responsável</dt><dd><a href="{% url 'cadastros:pessoa_detalhe' kr.responsavel.pk %}">{{ kr.responsavel.nome }}</a>{% if kr.responsavel.arquivado %} <span class="selo selo--neutro">arquivada</span>{% endif %}</dd>
+      <dt>Responsável</dt><dd><a href="{% url 'contas:usuario_detalhe' kr.responsavel.pk %}">{{ kr.responsavel.nome }}</a>{% if kr.responsavel.desativado %} <span class="selo selo--neutro">desativado</span>{% endif %}</dd>
       <dt>Tipo de medição</dt><dd>{{ kr.get_tipo_medicao_display }}</dd>
       <dt>Medição</dt><dd>{{ kr|resumo_medicao }}</dd>
       {% if kr.unidade %}<dt>Unidade</dt><dd>{{ kr.unidade }}</dd>{% endif %}

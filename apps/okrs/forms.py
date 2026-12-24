@@ -1,6 +1,7 @@
 from django import forms
 
-from apps.cadastros.models import Ciclo, Empresa, Pessoa
+from apps.cadastros.models import Ciclo, Empresa
+from apps.contas.models import Usuario
 from apps.core.formularios import CampoVersao
 from apps.okrs import selectors
 from apps.okrs.models import Iniciativa, Objetivo, ResultadoChave
@@ -12,9 +13,9 @@ class CampoCiclo(forms.ModelChoiceField):
         return f"{rotulo} — arquivado" if ciclo.arquivado else rotulo
 
 
-class CampoPessoa(forms.ModelChoiceField):
-    def label_from_instance(self, pessoa):
-        return f"{pessoa.nome} (arquivada)" if pessoa.arquivado else pessoa.nome
+class CampoUsuario(forms.ModelChoiceField):
+    def label_from_instance(self, usuario):
+        return f"{usuario.nome} (desativado)" if usuario.desativado else usuario.nome
 
 
 class ObjetivoForm(forms.Form):
@@ -23,15 +24,15 @@ class ObjetivoForm(forms.Form):
         label="Descrição", required=False, widget=forms.Textarea(attrs={"rows": 4})
     )
     ciclo = CampoCiclo(label="Ciclo", queryset=Ciclo.objects.none(), empty_label="Selecione…")
-    owner = CampoPessoa(
+    owner = CampoUsuario(
         label="Owner",
-        queryset=Pessoa.objects.none(),
+        queryset=Usuario.objects.none(),
         empty_label="Selecione…",
         help_text="Faz acontecer: conduz o objetivo no dia a dia.",
     )
-    sponsor = CampoPessoa(
+    sponsor = CampoUsuario(
         label="Sponsor",
-        queryset=Pessoa.objects.none(),
+        queryset=Usuario.objects.none(),
         empty_label="Selecione…",
         help_text="Abre caminhos: apoia o objetivo em nível executivo.",
     )
@@ -51,11 +52,11 @@ class ObjetivoForm(forms.Form):
         self.fields["ciclo"].queryset = selectors.ciclos_para_objetivo(
             empresa, objetivo.ciclo if objetivo else None
         )
-        pessoas = selectors.pessoas_para_responsabilidade(
+        usuarios = selectors.usuarios_para_responsabilidade(
             empresa, *((objetivo.owner, objetivo.sponsor) if objetivo else ())
         )
-        self.fields["owner"].queryset = pessoas
-        self.fields["sponsor"].queryset = pessoas
+        self.fields["owner"].queryset = usuarios
+        self.fields["sponsor"].queryset = usuarios
 
     def dados(self) -> dict:
         return {
@@ -101,9 +102,9 @@ class KRForm(forms.Form):
     descricao = forms.CharField(
         label="Descrição", required=False, widget=forms.Textarea(attrs={"rows": 3})
     )
-    responsavel = CampoPessoa(
+    responsavel = CampoUsuario(
         label="Responsável",
-        queryset=Pessoa.objects.none(),
+        queryset=Usuario.objects.none(),
         empty_label="Selecione…",
         help_text="Responsável principal pelo KR.",
     )
@@ -170,7 +171,7 @@ class KRForm(forms.Form):
         if kr is not None:
             kwargs.setdefault("initial", self.inicial_de(kr))
         super().__init__(*args, **kwargs)
-        self.fields["responsavel"].queryset = selectors.pessoas_para_responsabilidade(
+        self.fields["responsavel"].queryset = selectors.usuarios_para_responsabilidade(
             objetivo.empresa, kr.responsavel if kr else None
         )
 
@@ -278,9 +279,9 @@ class IniciativaForm(forms.Form):
     descricao = forms.CharField(
         label="Descrição", required=False, widget=forms.Textarea(attrs={"rows": 3})
     )
-    responsavel = CampoPessoa(
+    responsavel = CampoUsuario(
         label="Responsável",
-        queryset=Pessoa.objects.none(),
+        queryset=Usuario.objects.none(),
         empty_label="Selecione…",
         help_text="Responsável principal pela execução.",
     )
@@ -331,7 +332,7 @@ class IniciativaForm(forms.Form):
                 },
             )
         super().__init__(*args, **kwargs)
-        self.fields["responsavel"].queryset = selectors.pessoas_para_responsabilidade(
+        self.fields["responsavel"].queryset = selectors.usuarios_para_responsabilidade(
             objetivo.empresa, iniciativa.responsavel if iniciativa else None
         )
         self.fields["krs"].queryset = objetivo.krs.order_by("id")

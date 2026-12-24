@@ -3,21 +3,22 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
-from apps.cadastros.models import Ciclo, Empresa, Pessoa
+from apps.cadastros.models import Ciclo, Empresa
+from apps.contas.models import Usuario
 from apps.core.models import ModeloBase
 from apps.core.texto import chave_busca, espacos_simples
 from apps.okrs.dominio import progresso as dominio
 
 
-def problema_do_responsavel(pessoa: Pessoa, empresa_id: int | None) -> str | None:
-    """Regra para atribuir responsabilidade (Q-02b): pessoa ativa e vinculada à empresa.
+def problema_do_responsavel(usuario: Usuario, empresa_id: int | None) -> str | None:
+    """Regra para atribuir responsabilidade (Q-02b): usuário ativo e vinculado à empresa.
 
     Vale no momento da atribuição; uma atribuição existente não é invalidada depois.
     """
-    if pessoa.arquivado:
-        return "Pessoa arquivada não pode receber novas responsabilidades."
-    if empresa_id and not pessoa.vinculos.filter(empresa_id=empresa_id).exists():
-        return "A pessoa precisa estar vinculada à empresa do objetivo."
+    if usuario.desativado:
+        return "Usuário desativado não pode receber novas responsabilidades."
+    if empresa_id and not usuario.vinculos.filter(empresa_id=empresa_id).exists():
+        return "O usuário precisa estar vinculado à empresa do objetivo."
     return None
 
 
@@ -45,13 +46,13 @@ class Objetivo(ModeloBase):
     titulo = models.CharField("título", max_length=200)
     descricao = models.TextField("descrição", blank=True)
     owner = models.ForeignKey(
-        Pessoa,
+        Usuario,
         on_delete=models.PROTECT,
         related_name="objetivos_como_owner",
         verbose_name="owner",
     )
     sponsor = models.ForeignKey(
-        Pessoa,
+        Usuario,
         on_delete=models.PROTECT,
         related_name="objetivos_como_sponsor",
         verbose_name="sponsor",
@@ -122,11 +123,11 @@ class Objetivo(ModeloBase):
             ):
                 erros["ciclo"] = "Remova os vínculos com outros objetivos antes de trocar o ciclo."
 
-        # Responsáveis: só pessoas ativas e vinculadas à empresa (Q-02b). A regra vale
+        # Responsáveis: só usuários ativos e vinculados à empresa (Q-02b). A regra vale
         # ao atribuir; uma atribuição já existente não é invalidada depois.
         for campo in ("owner", "sponsor"):
-            pessoa_id = getattr(self, f"{campo}_id")
-            if not pessoa_id or pessoa_id == anterior.get(f"{campo}_id"):
+            usuario_id = getattr(self, f"{campo}_id")
+            if not usuario_id or usuario_id == anterior.get(f"{campo}_id"):
                 continue
             problema = problema_do_responsavel(getattr(self, campo), self.empresa_id)
             if problema:
@@ -232,7 +233,7 @@ class ResultadoChave(ModeloBase):
     titulo = models.CharField("título", max_length=200)
     descricao = models.TextField("descrição", blank=True)
     responsavel = models.ForeignKey(
-        Pessoa,
+        Usuario,
         on_delete=models.PROTECT,
         related_name="krs_como_responsavel",
         verbose_name="responsável",
@@ -395,7 +396,7 @@ class Iniciativa(ModeloBase):
     titulo = models.CharField("título", max_length=200)
     descricao = models.TextField("descrição", blank=True)
     responsavel = models.ForeignKey(
-        Pessoa,
+        Usuario,
         on_delete=models.PROTECT,
         related_name="iniciativas_como_responsavel",
         verbose_name="responsável",

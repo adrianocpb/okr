@@ -11,6 +11,8 @@
     <a class="botao botao--primario" href="{% url 'okrs:objetivo_novo' %}">{% include "_icone.html" with nome="mais" %}Novo objetivo</a>
   </div>
 
+  {% if not empresas %}<p class="aviso aviso--neutro">{% if user.administrador %}Nenhuma empresa cadastrada ainda. <a href="{% url 'cadastros:empresa_nova' %}">Cadastre a primeira empresa</a>.{% else %}Você ainda não está vinculado a nenhuma empresa. Fale com o administrador.{% endif %}</p>{% endif %}
+
   <form method="get" class="filtros cartao" aria-label="Filtrar painel">
     <label>Empresa
       <select name="empresa">

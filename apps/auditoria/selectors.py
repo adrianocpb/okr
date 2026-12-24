@@ -26,6 +26,9 @@ ROTULOS_ESPECIAIS = {
     "objetivo": "Objetivo",
     "krs": "KRs",
     "iniciativas": "Iniciativas",
+    "is_active": "Ativo",
+    "is_staff": "Administrador",
+    "email": "E-mail",
 }
 DATA_ISO = re.compile(r"^\d{4}-\d{2}-\d{2}")
 
@@ -91,7 +94,7 @@ def _relacionado(modelo: type[models.Model], campo: str):
     """Modelo apontado pelo campo, se ele for uma chave estrangeira."""
     try:
         definicao = modelo._meta.get_field(campo)
-    except FieldDoesNotExist:
+    except FieldDoesNotExist, AttributeError:
         return None
     return definicao.related_model if definicao.many_to_one else None
 
@@ -126,7 +129,7 @@ class _Tradutor:
 def _eh_decimal(modelo: type[models.Model], campo: str) -> bool:
     try:
         return isinstance(modelo._meta.get_field(campo), models.DecimalField)
-    except FieldDoesNotExist:
+    except FieldDoesNotExist, AttributeError:
         return False
 
 
@@ -140,10 +143,13 @@ def _decimal_legivel(valor: str) -> str:
     return formats.number_format(numero, casas, use_l10n=True, force_grouping=True)
 
 
+# Tipos que não existem mais no sistema, mas têm registros na auditoria.
+TIPOS_EXTINTOS = {"pessoa": "Pessoa"}
+
 # Tela de detalhe de cada tipo de registro auditado (para links na auditoria).
 URLS_DE_DETALHE = {
     "cadastros.empresa": "cadastros:empresa_detalhe",
-    "cadastros.pessoa": "cadastros:pessoa_detalhe",
+    "contas.usuario": "contas:usuario_detalhe",
     "cadastros.ciclo": "cadastros:ciclo_detalhe",
     "okrs.objetivo": "okrs:objetivo_detalhe",
     "okrs.resultadochave": "okrs:kr_detalhe",
@@ -185,7 +191,9 @@ def entradas_legiveis(registros) -> list[EntradaHistorico]:
                 autor=registro.ator_descricao,
                 autor_verificado=registro.usuario_id is not None,
                 mudancas=mudancas,
-                tipo_registro=str(modelo._meta.verbose_name).capitalize() if modelo else "",
+                tipo_registro=str(modelo._meta.verbose_name).capitalize()
+                if modelo
+                else TIPOS_EXTINTOS.get(tipo.model, ""),
                 objeto_descricao=registro.objeto_descricao,
                 url_objeto=""
                 if registro.acao == RegistroAlteracao.Acao.EXCLUSAO
@@ -203,6 +211,8 @@ def historico_legivel(objeto: models.Model) -> list[EntradaHistorico]:
 
 TIPOS_AUDITADOS = {
     "empresa": ("cadastros", "empresa"),
+    "usuario": ("contas", "usuario"),
+    # Cadastro unido ao de usuários; os registros antigos continuam consultáveis.
     "pessoa": ("cadastros", "pessoa"),
     "ciclo": ("cadastros", "ciclo"),
     "objetivo": ("okrs", "objetivo"),
@@ -211,7 +221,8 @@ TIPOS_AUDITADOS = {
 }
 ROTULOS_TIPOS = {
     "empresa": "Empresas",
-    "pessoa": "Pessoas",
+    "usuario": "Usuários",
+    "pessoa": "Pessoas (cadastro antigo)",
     "ciclo": "Ciclos",
     "objetivo": "Objetivos",
     "kr": "KRs",

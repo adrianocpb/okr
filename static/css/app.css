@@ -885,7 +885,7 @@ th[aria-sort="descending"] .ordenar::after { content: "↓"; opacity: 1; }
 .lote__barra label { display: flex; align-items: center; gap: var(--space-2); font-size: 13px; color: var(--text-heading); }
 
 /* ---------- Encerramento do ciclo ---------- */
-.nota { font-size: 22px; line-height: 28px; font-weight: 500; color: var(--text-heading); }
+.nota-obtida { font-size: 22px; line-height: 28px; font-weight: 500; color: var(--text-heading); }
 .avaliacao { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-5); }
 .avaliacao h2 { margin: 0; }
 .avaliacao__krs { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }

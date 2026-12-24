@@ -5,6 +5,8 @@ from django.urls import URLPattern, URLResolver, get_resolver, reverse
 
 from apps.auditoria.models import RegistroAlteracao
 from apps.cadastros.models import Empresa
+from apps.cadastros.tests import fabricas
+from apps.cadastros.tests.fabricas import ATOR
 from apps.contas import services
 from apps.contas.models import Usuario
 from apps.contas.views import LIMITE_TENTATIVAS
@@ -19,6 +21,11 @@ def limpar_cache():
     cache.clear()
     yield
     cache.clear()
+
+
+def _criar(**dados):
+    dados.setdefault("empresas_ids", [fabricas.empresa(nome="Gama", sigla="GAM").pk])
+    return services.criar_usuario(ator=ATOR, **dados)
 
 
 def _rotas(resolver=None, prefixo=""):
@@ -52,7 +59,7 @@ def test_verificacao_de_saude_nao_exige_login(cliente_anonimo):
 
 
 def test_entrar_com_email_e_senha(cliente_anonimo):
-    usuario, senha = services.criar_usuario(nome="Ana Souza", email="Ana@Exemplo.com")
+    usuario, senha = _criar(nome="Ana Souza", email="Ana@Exemplo.com")
     usuario.deve_trocar_senha = False
     usuario.save()
 
@@ -74,7 +81,7 @@ def test_tela_de_entrada_tem_fundo_ilustrado(cliente_anonimo):
 
 
 def test_senha_errada_mostra_mensagem(cliente_anonimo):
-    services.criar_usuario(nome="Ana", email="ana@exemplo.com")
+    _criar(nome="Ana", email="ana@exemplo.com")
 
     resposta = cliente_anonimo.post(
         reverse("contas:entrar"), {"username": "ana@exemplo.com", "password": "errada"}
@@ -85,7 +92,7 @@ def test_senha_errada_mostra_mensagem(cliente_anonimo):
 
 
 def test_bloqueia_apos_muitas_tentativas(cliente_anonimo):
-    _, senha = services.criar_usuario(nome="Ana", email="ana@exemplo.com")
+    _, senha = _criar(nome="Ana", email="ana@exemplo.com")
     url = reverse("contas:entrar")
     for _ in range(LIMITE_TENTATIVAS):
         cliente_anonimo.post(url, {"username": "ana@exemplo.com", "password": "errada"})
@@ -98,7 +105,7 @@ def test_bloqueia_apos_muitas_tentativas(cliente_anonimo):
 
 
 def test_destino_externo_e_ignorado(cliente_anonimo):
-    usuario, senha = services.criar_usuario(nome="Ana", email="ana@exemplo.com")
+    usuario, senha = _criar(nome="Ana", email="ana@exemplo.com")
     usuario.deve_trocar_senha = False
     usuario.save()
 
@@ -111,7 +118,7 @@ def test_destino_externo_e_ignorado(cliente_anonimo):
 
 
 def test_senha_temporaria_obriga_a_criar_senha_nova(cliente_anonimo):
-    _, senha = services.criar_usuario(nome="Ana", email="ana@exemplo.com")
+    _, senha = _criar(nome="Ana", email="ana@exemplo.com")
     cliente_anonimo.post(
         reverse("contas:entrar"), {"username": "ana@exemplo.com", "password": senha}
     )
@@ -150,7 +157,7 @@ def test_alteracoes_registram_o_usuario_autenticado(client, usuario_admin):
 
 
 def test_usuario_comum_nao_acessa_a_tela_de_usuarios(cliente_anonimo):
-    usuario, _ = services.criar_usuario(nome="Ana", email="ana@exemplo.com")
+    usuario, _ = _criar(nome="Ana", email="ana@exemplo.com")
     usuario.deve_trocar_senha = False
     usuario.save()
     cliente_anonimo.force_login(usuario)
@@ -160,9 +167,10 @@ def test_usuario_comum_nao_acessa_a_tela_de_usuarios(cliente_anonimo):
 
 
 def test_administrador_cria_usuario_e_ve_a_senha_uma_vez(client):
+    empresa = fabricas.empresa()
     resposta = client.post(
         reverse("contas:usuario_novo"),
-        {"nome": "Bruno Lima", "email": "bruno@exemplo.com"},
+        {"nome": "Bruno Lima", "email": "bruno@exemplo.com", "empresas": [empresa.pk]},
     )
 
     conteudo = resposta.content.decode()
@@ -174,7 +182,7 @@ def test_administrador_cria_usuario_e_ve_a_senha_uma_vez(client):
 
 
 def test_email_repetido_e_recusado(client):
-    services.criar_usuario(nome="Bruno", email="bruno@exemplo.com")
+    _criar(nome="Bruno", email="bruno@exemplo.com")
 
     resposta = client.post(
         reverse("contas:usuario_novo"), {"nome": "Outro", "email": "BRUNO@exemplo.com"}
@@ -184,7 +192,7 @@ def test_email_repetido_e_recusado(client):
 
 
 def test_redefinir_senha_troca_a_senha(client):
-    usuario, antiga = services.criar_usuario(nome="Bruno", email="bruno@exemplo.com")
+    usuario, antiga = _criar(nome="Bruno", email="bruno@exemplo.com")
 
     client.post(reverse("contas:usuario_redefinir_senha", args=[usuario.pk]))
 
@@ -194,7 +202,7 @@ def test_redefinir_senha_troca_a_senha(client):
 
 
 def test_desativar_e_reativar_usuario(client):
-    usuario, _ = services.criar_usuario(nome="Bruno", email="bruno@exemplo.com")
+    usuario, _ = _criar(nome="Bruno", email="bruno@exemplo.com")
     url = reverse("contas:usuario_ativo", args=[usuario.pk])
 
     client.post(url, {"ativo": "0"})

@@ -14,7 +14,7 @@
     <p class="aviso aviso--neutro">Esta empresa não tem ciclos ativos. <a href="{% url 'cadastros:ciclo_anual_novo' %}?empresa={{ empresa.pk }}">Cadastre um ciclo</a> antes de criar objetivos.</p>
   {% endif %}
   {% if not form.fields.owner.queryset.exists %}
-    <p class="aviso aviso--neutro">Esta empresa não tem pessoas ativas vinculadas. <a href="{% url 'cadastros:pessoa_nova' %}?empresa={{ empresa.pk }}">Cadastre uma pessoa</a> para definir Owner e Sponsor.</p>
+    <p class="aviso aviso--neutro">Esta empresa não tem usuários ativos vinculados. {% if user.administrador %}<a href="{% url 'contas:usuario_novo' %}?empresa={{ empresa.pk }}">Cadastre um usuário</a> para definir Owner e Sponsor.{% else %}Peça ao administrador para cadastrar.{% endif %}</p>
   {% endif %}
 
   <form method="post" class="formulario cartao" novalidate>

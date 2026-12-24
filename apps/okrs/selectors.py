@@ -5,7 +5,8 @@ from datetime import date
 from django.db.models import Case, F, IntegerField, Q, QuerySet, Value, When
 from django.utils import timezone
 
-from apps.cadastros.models import Ciclo, Empresa, Pessoa
+from apps.cadastros.models import Ciclo, Empresa
+from apps.contas.models import Usuario
 from apps.core.acesso import EscopoAcesso
 from apps.core.erros import AcessoNegado
 from apps.core.texto import chave_busca
@@ -69,13 +70,13 @@ def ciclos_para_objetivo(empresa: Empresa, atual: Ciclo | None = None) -> QueryS
     return Ciclo.objects.filter(filtro).order_by("-ano", ordem_tipo, "trimestre", "bimestre")
 
 
-def pessoas_para_responsabilidade(empresa: Empresa, *atuais: Pessoa | None) -> QuerySet:
-    """Pessoas ativas vinculadas à empresa (mais as já atribuídas, para não perdê-las)."""
-    filtro = Q(vinculos__empresa=empresa, arquivado_em__isnull=True)
+def usuarios_para_responsabilidade(empresa: Empresa, *atuais: Usuario | None) -> QuerySet:
+    """Usuários ativos vinculados à empresa (mais os já atribuídos, para não perdê-los)."""
+    filtro = Q(vinculos__empresa=empresa, is_active=True)
     ids_atuais = [p.pk for p in atuais if p is not None]
     if ids_atuais:
         filtro |= Q(pk__in=ids_atuais)
-    return Pessoa.objects.filter(filtro).distinct().order_by("chave_nome", "id")
+    return Usuario.objects.filter(filtro).distinct().order_by("chave_nome", "id")
 
 
 def vinculos_do_objetivo(objetivo: Objetivo) -> dict:
@@ -109,18 +110,18 @@ def anuais_vinculaveis(objetivo: Objetivo) -> QuerySet:
     )
 
 
-def responsabilidades_da_pessoa(escopo: EscopoAcesso, pessoa: Pessoa) -> dict:
+def responsabilidades_do_usuario(escopo: EscopoAcesso, usuario: Usuario) -> dict:
     objetivos = _objetivos_visiveis(escopo).order_by("-ciclo__ano", "chave_titulo")
     return {
-        "owner": objetivos.filter(owner=pessoa),
-        "sponsor": objetivos.filter(sponsor=pessoa),
+        "owner": objetivos.filter(owner=usuario),
+        "sponsor": objetivos.filter(sponsor=usuario),
         "iniciativas": _marcar_atraso(
             _iniciativas_visiveis(escopo)
-            .filter(responsavel=pessoa)
+            .filter(responsavel=usuario)
             .order_by("-objetivo__ciclo__ano", "chave_titulo")
         ),
         "krs": _krs_visiveis(escopo)
-        .filter(responsavel=pessoa)
+        .filter(responsavel=usuario)
         .order_by("-objetivo__ciclo__ano", "chave_titulo"),
     }
 
@@ -207,16 +208,16 @@ def krs_para_checkin(
 
 
 def owners_e_responsaveis(escopo: EscopoAcesso, empresa_id: int | None = None) -> dict:
-    """Pessoas que são Owner de objetivos ou responsáveis por KRs, para os filtros."""
+    """Usuários que são Owner de objetivos ou responsáveis por KRs, para os filtros."""
     objetivos = _objetivos_visiveis(escopo)
     if empresa_id:
         objetivos = objetivos.filter(empresa_id=empresa_id)
     ids = objetivos.values("pk")
     return {
-        "owners": Pessoa.objects.filter(objetivos_como_owner__in=ids)
+        "owners": Usuario.objects.filter(objetivos_como_owner__in=ids)
         .distinct()
         .order_by("chave_nome", "id"),
-        "responsaveis": Pessoa.objects.filter(krs_como_responsavel__objetivo__in=ids)
+        "responsaveis": Usuario.objects.filter(krs_como_responsavel__objetivo__in=ids)
         .distinct()
         .order_by("chave_nome", "id"),
     }

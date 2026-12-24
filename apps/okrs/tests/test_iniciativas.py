@@ -74,12 +74,12 @@ def test_kr_de_outro_objetivo_e_recusado(alfa, objetivo):
 
 
 def test_responsavel_precisa_ser_da_empresa(alfa, objetivo):
-    externa = cadastros.pessoa(nome="Externa", empresas=[cadastros.empresa("Beta", "BET")])
+    externa = cadastros.usuario(nome="Externa", empresas=[cadastros.empresa("Beta", "BET")])
 
     with pytest.raises(ValidationError) as erro:
         alfa.iniciativa(objetivo, responsavel=externa)
 
-    assert "vinculada à empresa" in erro.value.message_dict["responsavel"][0]
+    assert "vinculado à empresa" in erro.value.message_dict["responsavel"][0]
 
 
 def test_objetivo_encerrado_nao_recebe_iniciativa(alfa):
@@ -174,7 +174,7 @@ def test_responsabilidades_incluem_iniciativas(alfa, objetivo):
     alfa.iniciativa(objetivo, responsavel=alfa.ana)
 
     assert [
-        i.titulo for i in selectors.responsabilidades_da_pessoa(TODAS, alfa.ana)["iniciativas"]
+        i.titulo for i in selectors.responsabilidades_do_usuario(TODAS, alfa.ana)["iniciativas"]
     ] == ["Campanha de vendas"]
 
 
@@ -218,7 +218,7 @@ def test_atualizacao_e_imutavel(alfa, objetivo):
 
 def test_atualizacao_valida_data_status_e_autor(alfa, objetivo):
     iniciativa = alfa.iniciativa(objetivo)
-    externa = cadastros.pessoa(nome="Externa", empresas=[cadastros.empresa("Beta", "BET")])
+    externa = cadastros.usuario(nome="Externa", empresas=[cadastros.empresa("Beta", "BET")])
 
     with pytest.raises(ValidationError) as erro:
         atualizar(iniciativa, data_referencia=date(2026, 6, 16), status="", autor_informado=externa)

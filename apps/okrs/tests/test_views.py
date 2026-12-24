@@ -43,7 +43,7 @@ def test_novo_objetivo_pede_primeiro_a_empresa(client, alfa):
     assert f"?empresa={alfa.empresa.pk}" in conteudo
 
 
-def test_formulario_mostra_apenas_pessoas_e_ciclos_da_empresa(client, alfa):
+def test_formulario_mostra_apenas_usuarios_e_ciclos_da_empresa(client, alfa):
     beta = Cenario(nome="Beta", sigla="BET")
 
     conteudo = html(client.get(reverse("okrs:objetivo_novo"), {"empresa": alfa.empresa.pk}))
@@ -147,10 +147,10 @@ def test_lista_filtra_por_empresa(client, alfa):
     assert "Objetivo da Alfa" not in conteudo
 
 
-def test_pessoa_mostra_responsabilidades(client, alfa):
+def test_usuario_mostra_responsabilidades(client, alfa):
     alfa.objetivo(titulo="Crescer receita")
 
-    conteudo = html(client.get(reverse("cadastros:pessoa_detalhe", args=[alfa.ana.pk])))
+    conteudo = html(client.get(reverse("contas:usuario_detalhe", args=[alfa.ana.pk])))
 
     assert "Responsabilidades" in conteudo
     assert "Crescer receita" in conteudo

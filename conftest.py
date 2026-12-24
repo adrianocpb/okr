@@ -16,8 +16,7 @@ def usuario_admin(db, django_user_model):
         username="admin@exemplo.com",
         email="admin@exemplo.com",
         password="senha-ficticia-123",
-        first_name="Admin",
-        last_name="Teste",
+        nome="Admin Teste",
         is_staff=True,
     )
 

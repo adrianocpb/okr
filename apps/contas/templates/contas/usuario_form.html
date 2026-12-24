@@ -1,17 +1,23 @@
 {% extends "base.html" %}
 
-{% block titulo %}Novo usuário{% endblock %}
+{% block titulo %}{% if usuario %}Editar {{ usuario.nome_exibicao }}{% else %}Novo usuário{% endif %}{% endblock %}
 
 {% block conteudo %}
-  <nav class="trilha" aria-label="Trilha"><a href="{% url 'contas:usuario_lista' %}">Usuários</a></nav>
-  <h1>Novo usuário</h1>
+  <nav class="trilha" aria-label="Trilha">
+    <a href="{% url 'contas:usuario_lista' %}">Usuários</a>
+    {% if usuario %} › <a href="{% url 'contas:usuario_detalhe' usuario.pk %}">{{ usuario.nome_exibicao }}</a>{% endif %}
+  </nav>
+  <h1>{% if usuario %}Editar usuário{% else %}Novo usuário{% endif %}</h1>
+  {% if not form.fields.empresas.queryset.exists %}
+    <p class="aviso aviso--neutro">Não há empresas ativas disponíveis. <a href="{% url 'cadastros:empresa_nova' %}">Cadastre uma empresa</a> antes de cadastrar usuários.</p>
+  {% endif %}
   <form method="post" class="formulario cartao" novalidate>
     {% csrf_token %}
     {{ form }}
-    <p class="helptext">O sistema gera uma senha temporária, mostrada uma única vez na próxima tela. No primeiro acesso, a pessoa cria a própria senha.</p>
+    {% if not usuario %}<p class="helptext">O sistema gera uma senha temporária, mostrada uma única vez na próxima tela. No primeiro acesso, o usuário cria a própria senha.</p>{% endif %}
     <div class="acoes">
-      <button type="submit" class="botao botao--primario">Criar usuário</button>
-      <a class="botao" href="{% url 'contas:usuario_lista' %}">Cancelar</a>
+      <button type="submit" class="botao botao--primario">{% if usuario %}Salvar{% else %}Criar usuário{% endif %}</button>
+      <a class="botao" href="{% if usuario %}{% url 'contas:usuario_detalhe' usuario.pk %}{% else %}{% url 'contas:usuario_lista' %}{% endif %}">Cancelar</a>
     </div>
   </form>
 {% endblock %}

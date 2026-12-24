@@ -130,7 +130,7 @@ def test_erro_em_um_kr_nao_grava_nenhum(client, alfa):
     )
 
     assert "Nada foi gravado" in conteudo
-    assert "vinculada à empresa" in conteudo
+    assert "vinculado à empresa" in conteudo
     assert not CheckIn.objects.exists()
 
 

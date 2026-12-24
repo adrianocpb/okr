@@ -57,7 +57,7 @@
       <h2 id="titulo-encerramento">Encerramento</h2>
       <p class="texto-suave">Encerrado em {{ ciclo.fechado_em|date:"d/m/Y" }}. O ciclo não aceita mais mudanças.</p>
       <dl class="situacao">
-        <dt>Nota do ciclo</dt><dd><strong class="nota">{{ ciclo.nota }}</strong> <span class="texto-suave">média das notas dos objetivos</span></dd>
+        <dt>Nota do ciclo</dt><dd><strong class="nota-obtida">{{ ciclo.nota }}</strong> <span class="texto-suave">média das notas dos objetivos</span></dd>
         <dt>O que aprendemos</dt><dd>{{ ciclo.aprendizados|linebreaksbr }}</dd>
         {% if ciclo.proximo_ciclo %}<dt>O que muda no próximo ciclo</dt><dd>{{ ciclo.proximo_ciclo|linebreaksbr }}</dd>{% endif %}
       </dl>
