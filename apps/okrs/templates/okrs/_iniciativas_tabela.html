@@ -1,0 +1,19 @@
+{% load l10n %}{# Tabela de iniciativas, ordenável pelo título das colunas (js/ordenar_tabela.js). Espera `iniciativas`. #}
+<div class="tabela-rolagem">
+  <table class="tabela tabela--compacta" data-ordenavel>
+    <thead><tr><th scope="col" data-ordenar>Iniciativa</th><th scope="col" data-ordenar>Prioridade</th><th scope="col" data-ordenar>Responsável</th><th scope="col" data-ordenar>Início</th><th scope="col" data-ordenar>Prazo</th><th scope="col">KRs</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+      {% for iniciativa in iniciativas %}
+        <tr>
+          <td><a href="{% url 'okrs:iniciativa_detalhe' iniciativa.pk %}">{{ iniciativa.titulo }}</a></td>
+          <td data-ordem="{{ iniciativa.prioridade|unlocalize }}">{% include "okrs/_prioridade.html" %}</td>
+          <td>{{ iniciativa.responsavel.nome }}</td>
+          <td data-ordem="{{ iniciativa.data_inicio|date:'Y-m-d' }}">{{ iniciativa.data_inicio|date:"d/m/Y"|default:"—" }}</td>
+          <td data-ordem="{{ iniciativa.prazo|date:'Y-m-d' }}">{{ iniciativa.prazo|date:"d/m/Y"|default:"—" }}</td>
+          <td>{% for kr in iniciativa.krs.all %}{{ kr.titulo }}{% if not forloop.last %}; {% endif %}{% empty %}<span class="texto-suave">Objetivo</span>{% endfor %}</td>
+          <td>{% include "okrs/_iniciativa_status.html" %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

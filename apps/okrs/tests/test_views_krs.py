@@ -1,4 +1,5 @@
 from decimal import Decimal as D
+from pathlib import Path
 
 import pytest
 from django.contrib.staticfiles import finders
@@ -166,3 +167,10 @@ def test_kr_inexistente_retorna_404(client):
 
 def test_script_do_formulario_existe():
     assert finders.find("js/kr_form.js")
+
+
+def test_estilo_nao_anula_o_atributo_hidden():
+    """O script da tela esconde campos com `hidden`; `.campo` usa display: flex."""
+    css = Path(finders.find("css/app.css")).read_text(encoding="utf-8")
+
+    assert "[hidden] { display: none !important; }" in css

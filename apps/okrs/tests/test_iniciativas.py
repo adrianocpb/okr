@@ -263,6 +263,8 @@ def test_fluxo_de_iniciativa_pelas_telas(client, alfa, objetivo, monkeypatch):
             "titulo": "Treinar equipe",
             "descricao": "",
             "responsavel": alfa.bruno.pk,
+            "prioridade": "1",
+            "data_inicio": "2026-05-04",
             "prazo": "2026-06-01",
             "status": "nao_iniciada",
             "krs": [kr.pk],
@@ -302,3 +304,31 @@ def test_fluxo_de_iniciativa_pelas_telas(client, alfa, objetivo, monkeypatch):
 def test_iniciativa_inexistente_retorna_404(client):
     assert client.get(reverse("okrs:iniciativa_detalhe", args=[999])).status_code == 404
     assert client.get(reverse("acompanhamento:atualizacao_nova", args=[999])).status_code == 404
+
+
+def test_prazo_nao_pode_ser_anterior_ao_inicio(alfa):
+    with pytest.raises(ValidationError, match="anterior à data de início"):
+        alfa.iniciativa(alfa.objetivo(), data_inicio=date(2026, 6, 10), prazo=date(2026, 6, 1))
+
+
+def test_ordem_padrao_abertas_depois_prioridade_e_prazo(alfa):
+    objetivo = alfa.objetivo()
+    alfa.iniciativa(objetivo, titulo="Concluída alta", prioridade=1, status="concluida")
+    alfa.iniciativa(objetivo, titulo="Baixa", prioridade=3)
+    alfa.iniciativa(objetivo, titulo="Alta sem prazo", prioridade=1)
+    alfa.iniciativa(objetivo, titulo="Alta com prazo", prioridade=1, prazo=date(2026, 7, 1))
+
+    titulos = [i.titulo for i in selectors.iniciativas_do_objetivo(objetivo)]
+
+    assert titulos == ["Alta com prazo", "Alta sem prazo", "Baixa", "Concluída alta"]
+
+
+def test_tabela_de_iniciativas_e_ordenavel(client, alfa):
+    objetivo = alfa.objetivo()
+    alfa.iniciativa(objetivo, prioridade=1, data_inicio=date(2026, 5, 4))
+
+    conteudo = client.get(reverse("okrs:objetivo_detalhe", args=[objetivo.pk])).content.decode()
+
+    assert "data-ordenavel" in conteudo
+    assert 'data-ordem="1"' in conteudo
+    assert 'data-ordem="2026-05-04"' in conteudo

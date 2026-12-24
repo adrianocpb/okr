@@ -112,6 +112,7 @@ def dias_em_atraso(kr: ResultadoChave, vigente: CheckIn | None, hoje: date) -> i
     if (
         kr.status != ResultadoChave.Status.ATIVO
         or kr.objetivo.status != Objetivo.Status.ATIVO
+        or ciclo.fechado
         or not ciclo.data_inicio <= hoje <= ciclo.data_fim
     ):
         return 0

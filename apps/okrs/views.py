@@ -273,7 +273,8 @@ def kr_detalhe(request, pk):
             "serie": serie,
             "desenho": desenhar(serie, timezone.localdate()) if serie.pontos else None,
             "iniciativas": selectors.iniciativas_do_kr(kr),
-            "pode_registrar": kr.status != kr.Status.CANCELADO
+            "pode_registrar": not kr.objetivo.ciclo.fechado
+            and kr.status != kr.Status.CANCELADO
             and kr.objetivo.status != kr.objetivo.Status.CANCELADO,
             "marcos": kr.marcos.all(),
             "form_marco": MarcoForm(),

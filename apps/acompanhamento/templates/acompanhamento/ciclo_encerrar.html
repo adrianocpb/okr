@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block titulo %}Encerrar {{ ciclo }}{% endblock %}
+
+{% block conteudo %}
+  <nav class="trilha" aria-label="Trilha">
+    <a href="{% url 'cadastros:ciclo_lista' %}">Ciclos</a> ›
+    <a href="{% url 'cadastros:ciclo_detalhe' ciclo.pk %}">{{ ciclo }}</a>
+  </nav>
+  <h1>Encerrar {{ ciclo }}</h1>
+  <p class="introducao">Dê uma nota de 0,0 a 1,0 a cada objetivo e registre o que o time aprendeu. A nota do ciclo é a média dos objetivos. Depois de encerrado, o ciclo não aceita mais mudanças.</p>
+
+  {% if subciclos_abertos %}
+    <p class="aviso aviso--neutro">Ciclos menores com objetivos ainda não encerrados: {% for sub in subciclos_abertos %}<a href="{% url 'cadastros:ciclo_detalhe' sub.pk %}">{{ sub.sigla_subciclo }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}. Eles continuam abertos; cada um tem o próprio encerramento.</p>
+  {% endif %}
+  {% if rascunhos %}
+    <p class="aviso aviso--neutro">{{ rascunhos }} objetivo{{ rascunhos|pluralize }} em rascunho não entra{{ rascunhos|pluralize:",m" }} na avaliação.</p>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.versao }}
+    {{ form.non_field_errors }}
+    {% for objetivo, nota, aprendizado in form.linhas %}
+      <section class="cartao avaliacao" aria-labelledby="avaliar-{{ objetivo.pk }}">
+        <div class="avaliacao__resultado">
+          <h2 id="avaliar-{{ objetivo.pk }}">{{ objetivo.titulo }}</h2>
+          <p class="texto-suave">Owner: {{ objetivo.owner.nome }}</p>
+          {% if objetivo.krs_avaliados %}
+            <ul class="avaliacao__krs">
+              {% for kr in objetivo.krs_avaliados %}<li><span>{{ kr.titulo }}</span>{% include "okrs/_progresso.html" with situacao=kr.situacao %}</li>{% endfor %}
+            </ul>
+          {% else %}
+            <p class="texto-suave">Sem KRs: dê a nota pelo resultado que o time alcançou.</p>
+          {% endif %}
+        </div>
+        <div class="formulario">
+          {% include "core/_campo.html" with campo=nota %}
+          {% if objetivo.nota_sugerida is not None %}<p class="helptext">Sugerida pelos KRs: {{ objetivo.nota_sugerida }}. Ajuste se o número não contar a história toda.</p>{% endif %}
+          {% include "core/_campo.html" with campo=aprendizado %}
+        </div>
+      </section>
+    {% endfor %}
+
+    <section class="cartao formulario" aria-labelledby="titulo-aprendizado">
+      <h2 id="titulo-aprendizado">Aprendizado do ciclo</h2>
+      {% include "core/_campo.html" with campo=form.aprendizados %}
+      {% include "core/_campo.html" with campo=form.proximo_ciclo %}
+      {% if antecipado %}
+        <p class="aviso aviso--alerta">Este ciclo vai até {{ ciclo.data_fim|date:"d/m/Y" }}.</p>
+        {{ form.confirmar_antecipado.errors }}
+        <label class="lote__confirmacao">{{ form.confirmar_antecipado }} {{ form.confirmar_antecipado.label }}</label>
+      {% endif %}
+      <p class="texto-suave">Referência: 0,7 ou mais indica um bom ciclo. Se tudo fecha em 1,0, as metas podem estar fáceis demais. KR sem check-in conta como zero na sugestão.</p>
+      <div class="acoes">
+        <button type="submit" class="botao botao--primario">Encerrar ciclo</button>
+        <a class="botao" href="{% url 'cadastros:ciclo_detalhe' ciclo.pk %}">Voltar</a>
+      </div>
+    </section>
+  </form>
+{% endblock %}

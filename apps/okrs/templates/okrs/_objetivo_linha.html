@@ -10,6 +10,7 @@
       <span class="texto-suave">Owner: {{ objetivo.owner.nome }} · Sponsor: {{ objetivo.sponsor.nome }}</span>
       <span class="texto-suave">{{ objetivo.krs_lista|length }} KR{{ objetivo.krs_lista|length|pluralize }} · {{ objetivo.iniciativas_lista|length }} iniciativa{{ objetivo.iniciativas_lista|length|pluralize }}</span>
       {% include "okrs/_status.html" %}
+      {% if objetivo.ciclo.fechado and objetivo.nota is not None %}<span class="selo selo--ok">Nota {{ objetivo.nota }}</span>{% endif %}
     </span>
     {% if objetivo.mostrar_desdobramento %}
       <span class="objetivo-linha__vinculos">
@@ -58,20 +59,7 @@
 
     <h3 class="objetivo-linha__secao">Iniciativas</h3>
     {% if objetivo.iniciativas_lista %}
-      <table class="tabela tabela--compacta">
-        <thead><tr><th scope="col">Iniciativa</th><th scope="col">Responsável</th><th scope="col">Prazo</th><th scope="col">KRs</th><th scope="col">Status</th></tr></thead>
-        <tbody>
-          {% for iniciativa in objetivo.iniciativas_lista %}
-            <tr>
-              <td><a href="{% url 'okrs:iniciativa_detalhe' iniciativa.pk %}">{{ iniciativa.titulo }}</a></td>
-              <td>{{ iniciativa.responsavel.nome }}</td>
-              <td>{{ iniciativa.prazo|date:"d/m/Y"|default:"—" }}</td>
-              <td>{% for kr in iniciativa.krs.all %}{{ kr.titulo }}{% if not forloop.last %}; {% endif %}{% empty %}<span class="texto-suave">Objetivo</span>{% endfor %}</td>
-              <td>{% include "okrs/_iniciativa_status.html" %}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      {% include "okrs/_iniciativas_tabela.html" with iniciativas=objetivo.iniciativas_lista %}
     {% else %}
       <p class="texto-suave">Nenhuma iniciativa cadastrada.</p>
     {% endif %}

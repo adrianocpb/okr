@@ -1,0 +1,5 @@
+{# Ícone informativo com o conceito de Owner ou Sponsor. Espera `papel` ("owner" ou "sponsor"); use uma vez por papel em cada página. #}
+<span class="info">
+  <button type="button" class="info__botao" aria-label="O que faz o {% if papel == "owner" %}Owner{% else %}Sponsor{% endif %}?" aria-describedby="info-{{ papel }}">{% include "_icone.html" with nome="info" %}</button>
+  <span class="info__texto" role="tooltip" id="info-{{ papel }}">{% if papel == "owner" %}<strong>Owner (dono): faz acontecer</strong>Conduz o objetivo no dia a dia: acompanha os KRs, puxa os check-ins e ajusta o rumo com o time.{% else %}<strong>Sponsor (patrocinador): abre caminhos</strong>É a liderança que garante recursos, remove bloqueios e mantém o objetivo conectado à visão da empresa.{% endif %}</span>
+</span>

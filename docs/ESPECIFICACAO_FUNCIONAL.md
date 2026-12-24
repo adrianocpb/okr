@@ -47,8 +47,8 @@ Oferecer uma aplicação web para cadastrar, organizar, acompanhar e analisar a 
 | **Ciclo** | Período de vigência dos OKRs: anual ou trimestral. |
 | **Check-in** | Registro periódico de acompanhamento de um KR (valor, status, comentários). |
 | **Atualização de iniciativa** | Registro periódico de acompanhamento da execução de uma iniciativa. |
-| **Owner** | Pessoa responsável pela condução do objetivo. |
-| **Sponsor** | Pessoa patrocinadora do objetivo, que apoia e remove impedimentos. |
+| **Owner** | Dono do objetivo: responsável direto pela execução e pelo acompanhamento no dia a dia ("faz acontecer"). |
+| **Sponsor** | Patrocinador do objetivo: liderança que garante recursos, remove bloqueios e o conecta à visão da empresa ("abre caminhos"). |
 | **Responsável** | Pessoa responsável principal por um KR ou por uma iniciativa. |
 | **Linha de base** | Valor inicial de um KR no começo do ciclo. |
 | **Arquivamento** | Retirada de um registro do uso ativo sem excluí-lo; o histórico é mantido. |
@@ -87,6 +87,8 @@ Oferecer uma aplicação web para cadastrar, organizar, acompanhar e analisar a 
 | RF-14 | Não é permitido haver, **na mesma empresa**, dois ciclos do mesmo tipo com períodos sobrepostos. Empresas diferentes podem ter ciclos com datas diferentes. |
 | RF-15 | Consultar ciclos anteriores com seus OKRs e históricos. |
 
+**Encerramento com nota (24/12/2026).** RF-51: qualquer usuário encerra um ciclo que já começou, dando a cada objetivo ativo ou concluído uma nota de 0,0 a 1,0 e, se quiser, um aprendizado, além do aprendizado do ciclo (obrigatório) e do que muda no próximo. O sistema **sugere** a nota do objetivo: média dos KRs não cancelados, cada um limitado a 0–1 (manutenção vale 1 dentro do limite e 0 fora; sem check-in vale 0). A nota do ciclo é a média das notas dos objetivos. É a única exceção a RF-44 e à seção 7.4: painel e telas de acompanhamento continuam sem agregar KRs. RF-52: encerrar antes do fim exige confirmação. RF-53: ciclo encerrado não aceita check-ins nem mudanças em objetivos, KRs, marcos ou datas, nem novas iniciativas; iniciativas existentes continuam editáveis. RF-54: só o Administrador reabre, com motivo; as notas anteriores ficam na auditoria. RF-55: o aprendizado aparece na tela do ciclo seguinte do mesmo tipo.
+
 ### 3.4. Objetivos
 
 | ID | Requisito |
@@ -122,6 +124,8 @@ Oferecer uma aplicação web para cadastrar, organizar, acompanhar e analisar a 
 | RF-34 | Alterações estruturais (prazo, responsável, inclusão ou remoção de KR vinculado, descrição) vão para a auditoria. |
 | RF-35 | A iniciativa não altera o progresso do KR. O progresso do KR vem apenas dos check-ins do KR. |
 
+RF-56 (24/12/2026): iniciativa tem **prioridade** (Alta, Média, Baixa; padrão Média) e **data de início** opcional, não posterior ao prazo. Ordem padrão: abertas primeiro, depois prioridade e prazo; as tabelas podem ser ordenadas pelo título das colunas.
+
 ### 3.7. Check-ins
 
 | ID | Requisito |
@@ -134,6 +138,8 @@ Oferecer uma aplicação web para cadastrar, organizar, acompanhar e analisar a 
 | RF-41 | Histórico de check-ins do KR em ordem cronológica, com valores, status, comentários e autor. |
 | RF-41a | **Progresso atual × histórico** [Decisão de implementação na E7]: o progresso atual do KR aplica o valor do check-in vigente à configuração **atual** do KR (se a meta mudou, o efeito aparece imediatamente); cada check-in do histórico mantém o cálculo com a medição **da sua época** (cópia gravada no registro). |
 | RF-41b | Check-ins não entram no histórico de alterações estruturais; formam um histórico próprio. Check-ins não são aceitos em KR ou objetivo cancelado. Um marco já registrado em check-in não pode ser removido. |
+
+RF-57 (24/12/2026): a tela **Atualizar KRs** registra vários check-ins de uma vez, com filtros por empresa, Owner, responsável, ciclo e atraso. Só as linhas preenchidas geram check-in; valor ou status em branco repete o último (exceto em data anterior a ele). A gravação é tudo ou nada. O autor informado é o responsável pelo KR, e o usuário logado fica como quem registrou.
 
 ### 3.8. Dashboard, visualizações e alertas
 

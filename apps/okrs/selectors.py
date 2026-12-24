@@ -55,8 +55,8 @@ def obter_objetivo(escopo: EscopoAcesso, objetivo_id: int) -> Objetivo:
 
 
 def ciclos_para_objetivo(empresa: Empresa, atual: Ciclo | None = None) -> QuerySet:
-    """Ciclos ativos da empresa (mais o atual do objetivo, mesmo se arquivado)."""
-    filtro = Q(empresa=empresa, arquivado_em__isnull=True)
+    """Ciclos abertos da empresa (mais o atual do objetivo, mesmo se arquivado)."""
+    filtro = Q(empresa=empresa, arquivado_em__isnull=True, fechado_em__isnull=True)
     if atual is not None:
         filtro |= Q(pk=atual.pk)
     # Ano mais recente primeiro; dentro dele: ano inteiro, T1–T4, B1–B6.
@@ -168,6 +168,60 @@ def situacao_do_kr(kr: ResultadoChave):
     return situacao(kr)
 
 
+def krs_para_checkin(
+    escopo: EscopoAcesso,
+    hoje: date,
+    *,
+    ids=None,
+    empresa_id: int | None = None,
+    owner_id: int | None = None,
+    responsavel_id: int | None = None,
+    ciclo_id: int | None = None,
+) -> QuerySet:
+    """KRs que podem receber check-in: KR e objetivo ativos, em ciclo aberto que já
+    começou. Sem `ciclo_id` nem `ids`, só os ciclos em andamento hoje."""
+    krs = (
+        _krs_visiveis(escopo)
+        .select_related("objetivo__owner")
+        .filter(
+            status=ResultadoChave.Status.ATIVO,
+            objetivo__status=Objetivo.Status.ATIVO,
+            objetivo__ciclo__fechado_em__isnull=True,
+            objetivo__ciclo__arquivado_em__isnull=True,
+            objetivo__ciclo__data_inicio__lte=hoje,
+        )
+    )
+    if ids is not None:
+        krs = krs.filter(pk__in=ids)
+    elif ciclo_id:
+        krs = krs.filter(objetivo__ciclo_id=ciclo_id)
+    else:
+        krs = krs.filter(objetivo__ciclo__data_fim__gte=hoje)
+    if empresa_id:
+        krs = krs.filter(objetivo__empresa_id=empresa_id)
+    if owner_id:
+        krs = krs.filter(objetivo__owner_id=owner_id)
+    if responsavel_id:
+        krs = krs.filter(responsavel_id=responsavel_id)
+    return krs.order_by("objetivo__empresa__sigla", "objetivo__chave_titulo", "objetivo_id", "id")
+
+
+def owners_e_responsaveis(escopo: EscopoAcesso, empresa_id: int | None = None) -> dict:
+    """Pessoas que são Owner de objetivos ou responsáveis por KRs, para os filtros."""
+    objetivos = _objetivos_visiveis(escopo)
+    if empresa_id:
+        objetivos = objetivos.filter(empresa_id=empresa_id)
+    ids = objetivos.values("pk")
+    return {
+        "owners": Pessoa.objects.filter(objetivos_como_owner__in=ids)
+        .distinct()
+        .order_by("chave_nome", "id"),
+        "responsaveis": Pessoa.objects.filter(krs_como_responsavel__objetivo__in=ids)
+        .distinct()
+        .order_by("chave_nome", "id"),
+    }
+
+
 # ------------------------------------------------------------- iniciativas
 
 
@@ -185,6 +239,19 @@ def obter_iniciativa(escopo: EscopoAcesso, iniciativa_id: int) -> Iniciativa:
         raise AcessoNegado() from exc
 
 
+# Abertas primeiro; depois prioridade e prazo (sem prazo por último).
+ORDEM_INICIATIVAS = (
+    Case(
+        When(status__in=Iniciativa.STATUS_ENCERRADOS, then=Value(1)),
+        default=Value(0),
+        output_field=IntegerField(),
+    ),
+    "prioridade",
+    F("prazo").asc(nulls_last=True),
+    "id",
+)
+
+
 def _marcar_atraso(iniciativas, hoje: date | None = None) -> list[Iniciativa]:
     hoje = hoje or timezone.localdate()
     lista = list(iniciativas)
@@ -198,14 +265,16 @@ def iniciativas_do_objetivo(objetivo: Objetivo, hoje: date | None = None) -> lis
     iniciativas = (
         objetivo.iniciativas.select_related("responsavel")
         .prefetch_related("krs")
-        .order_by(F("prazo").asc(nulls_last=True), "id")
+        .order_by(*ORDEM_INICIATIVAS)
     )
     return _marcar_atraso(iniciativas, hoje)
 
 
 def iniciativas_do_kr(kr: ResultadoChave, hoje: date | None = None) -> list[Iniciativa]:
-    iniciativas = kr.iniciativas.select_related("responsavel").order_by(
-        F("prazo").asc(nulls_last=True), "id"
+    iniciativas = (
+        kr.iniciativas.select_related("responsavel")
+        .prefetch_related("krs")
+        .order_by(*ORDEM_INICIATIVAS)
     )
     return _marcar_atraso(iniciativas, hoje)
 
@@ -297,7 +366,7 @@ def detalhar_objetivos(objetivos, hoje: date | None = None) -> None:
         Iniciativa.objects.filter(objetivo_id__in=list(por_id))
         .select_related("responsavel")
         .prefetch_related("krs")
-        .order_by(F("prazo").asc(nulls_last=True), "id"),
+        .order_by(*ORDEM_INICIATIVAS),
         hoje,
     )
     for objetivo in objetivos:

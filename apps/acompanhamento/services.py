@@ -19,6 +19,7 @@ Tipo = ResultadoChave.TipoMedicao
 
 def _validar(kr: ResultadoChave, dados: dict, hoje: date) -> None:
     objetivo, ciclo = kr.objetivo, kr.objetivo.ciclo
+    ciclo.exigir_aberto()
     if kr.status == ResultadoChave.Status.CANCELADO:
         raise ErroDeNegocio("KR cancelado não recebe check-ins.")
     if objetivo.status == Objetivo.Status.CANCELADO:
@@ -117,6 +118,35 @@ def registrar_checkin(
     dados = _resolver_autor(dados)
     _validar(kr, dados, hoje or timezone.localdate())
     return _gravar(kr, dados, ator, retifica=None)
+
+
+class ErrosDoLote(Exception):
+    """Erros por KR (id → mensagens) de um lote de check-ins; nada foi gravado."""
+
+    def __init__(self, erros: dict[int, list[str]]):
+        super().__init__(erros)
+        self.erros = erros
+
+
+@transaction.atomic
+def registrar_checkins_em_lote(
+    linhas: dict[int, dict], *, ator: Ator, escopo: EscopoAcesso, hoje: date | None = None
+) -> list[CheckIn]:
+    """Registra um check-in por KR (id → dados). Tudo ou nada: se algum for recusado,
+    nenhum é gravado e todos os erros voltam de uma vez."""
+    criados, erros = [], {}
+    for kr_id, dados in linhas.items():
+        try:
+            criados.append(
+                registrar_checkin(kr_id=kr_id, dados=dados, ator=ator, escopo=escopo, hoje=hoje)
+            )
+        except ValidationError as erro:
+            erros[kr_id] = erro.messages
+        except ErroDeNegocio as erro:
+            erros[kr_id] = [erro.mensagem]
+    if erros:
+        raise ErrosDoLote(erros)
+    return criados
 
 
 def retificar_checkin(

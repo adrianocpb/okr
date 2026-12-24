@@ -70,6 +70,11 @@
     return window.matchMedia("(prefers-color-scheme: dark)").matches ? "escuro" : "claro";
   }
 
+  // Esc fecha a explicação aberta pelo ícone informativo.
+  document.addEventListener("keydown", function (evento) {
+    if (evento.key === "Escape" && document.activeElement.matches(".info__botao")) document.activeElement.blur();
+  });
+
   const alternar = document.querySelector("[data-alternar-tema]");
   if (alternar) {
     alternar.addEventListener("click", function () {

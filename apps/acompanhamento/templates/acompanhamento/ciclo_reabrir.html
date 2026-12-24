@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block titulo %}Reabrir {{ ciclo }}{% endblock %}
+
+{% block conteudo %}
+  <nav class="trilha" aria-label="Trilha">
+    <a href="{% url 'cadastros:ciclo_lista' %}">Ciclos</a> ›
+    <a href="{% url 'cadastros:ciclo_detalhe' ciclo.pk %}">{{ ciclo }}</a>
+  </nav>
+  <h1>Reabrir {{ ciclo }}</h1>
+  <form method="post" class="formulario cartao" novalidate>
+    {% csrf_token %}
+    <p>O ciclo volta a aceitar mudanças, e a nota {{ ciclo.nota }} deixa de valer até um novo encerramento. As notas e os aprendizados atuais ficam no histórico.</p>
+    {{ form.non_field_errors }}
+    {{ form.versao }}
+    {% include "core/_campo.html" with campo=form.motivo %}
+    <div class="acoes">
+      <button type="submit" class="botao botao--primario">Reabrir ciclo</button>
+      <a class="botao" href="{% url 'cadastros:ciclo_detalhe' ciclo.pk %}">Voltar</a>
+    </div>
+  </form>
+{% endblock %}
