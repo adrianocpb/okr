@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% load l10n static okrs_formato %}
+
+{% block titulo %}Atualizar KRs{% endblock %}
+
+{% block conteudo %}
+  <h1>Atualizar KRs</h1>
+  <p class="introducao">Preencha só os KRs que quer atualizar; os demais ficam como estão. Se mudar só o valor, o status atual se mantém, e vice-versa. Cada linha vira um check-in no histórico, em nome do responsável pelo KR e registrado pelo seu usuário.</p>
+
+  <form method="get" action="{% url 'acompanhamento:atualizar_krs' %}" class="filtros" role="search" aria-label="Filtrar KRs">
+    <label>Empresa
+      <select name="empresa">
+        <option value="">Todas</option>
+        {% for empresa in empresas %}<option value="{{ empresa.pk|unlocalize }}"{% if empresa.pk == empresa_id %} selected{% endif %}>{{ empresa.sigla }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Owner do objetivo
+      <select name="owner">
+        <option value="">Todos</option>
+        {% for pessoa in owners %}<option value="{{ pessoa.pk|unlocalize }}"{% if pessoa.pk == owner_id %} selected{% endif %}>{{ pessoa.nome }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Responsável pelo KR
+      <select name="responsavel">
+        <option value="">Todos</option>
+        {% for pessoa in responsaveis %}<option value="{{ pessoa.pk|unlocalize }}"{% if pessoa.pk == responsavel_id %} selected{% endif %}>{{ pessoa.nome }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Ciclo
+      <select name="ciclo">
+        <option value="">Em andamento hoje</option>
+        {% include "_opcoes_ciclo.html" %}
+      </select>
+    </label>
+    <label class="filtros__marcacao">
+      <span><input type="checkbox" name="atrasados" value="1"{% if filtros.atrasados == "1" %} checked{% endif %}> Só com check-in atrasado</span>
+    </label>
+    <button type="submit" class="botao botao--primario">{% include "_icone.html" with nome="filtro" %}Filtrar</button>
+    {% if filtrado %}<a class="botao botao--fantasma" href="{% url 'acompanhamento:atualizar_krs' %}">Limpar filtros</a>{% endif %}
+  </form>
+
+  {% if linhas %}
+    <form method="post" novalidate data-lote>
+      {% csrf_token %}
+      {% regroup linhas by objetivo as grupos %}
+      {% for grupo in grupos %}
+        <section class="cartao lote__objetivo" aria-labelledby="objetivo-{{ grupo.grouper.pk }}">
+          <h2 id="objetivo-{{ grupo.grouper.pk }}"><a href="{% url 'okrs:objetivo_detalhe' grupo.grouper.pk %}">{{ grupo.grouper.titulo }}</a></h2>
+          <p class="texto-suave"><span class="selo selo--neutro">{{ grupo.grouper.empresa.sigla }} · {{ grupo.grouper.ciclo.rotulo }}</span> Owner: {{ grupo.grouper.owner.nome }}</p>
+          <div class="tabela-rolagem">
+            <table class="tabela tabela--compacta tabela--lote">
+              <thead><tr><th scope="col">KR</th><th scope="col">Hoje</th><th scope="col">Novo valor</th><th scope="col">Status</th><th scope="col">Comentário</th></tr></thead>
+              <tbody>
+                {% for linha in grupo.list %}
+                  <tr{% if linha.errors %} class="lote__linha--erro"{% endif %} data-linha>
+                    <td>
+                      <input type="hidden" name="kr" value="{{ linha.kr.pk|unlocalize }}">
+                      <a href="{% url 'okrs:kr_detalhe' linha.kr.pk %}"><strong>{{ linha.kr.titulo }}</strong></a>
+                      <div class="texto-suave">{{ linha.kr.responsavel.nome }} · {{ linha.kr|resumo_medicao }}</div>
+                      {{ linha.non_field_errors }}
+                    </td>
+                    <td>
+                      {% include "okrs/_progresso.html" with situacao=linha.kr.situacao %}
+                      <div class="texto-suave">{% if linha.kr.situacao.data_ultimo_checkin %}em {{ linha.kr.situacao.data_ultimo_checkin|date:"d/m/Y" }}{% endif %}{% if linha.kr.situacao.atrasado %} <span class="selo selo--alerta">Atrasado</span>{% endif %}</div>
+                    </td>
+                    <td>
+                      {% if linha.campo_da_medida == "marcos" %}<fieldset class="lote__marcos"><legend class="texto-suave">Marcos concluídos</legend>{{ linha.medida }}</fieldset>{% else %}{{ linha.medida }}{% if linha.kr.unidade %} <span class="texto-suave">{{ linha.kr.unidade }}</span>{% endif %}{% endif %}
+                      {{ linha.medida.errors }}
+                    </td>
+                    <td>{{ linha.status_informado }}{{ linha.status_informado.errors }}</td>
+                    <td>{{ linha.comentario }}{{ linha.comentario.errors }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {% endfor %}
+
+      <div class="lote__barra">
+        <label>{{ geral.data_referencia.label }} {{ geral.data_referencia }}</label>
+        {{ geral.data_referencia.errors }}
+        {% if geral.confirmar_ciclo_encerrado %}<label class="lote__confirmacao">{{ geral.confirmar_ciclo_encerrado }} {{ geral.confirmar_ciclo_encerrado.label }}</label>{% endif %}
+        <span class="texto-suave" data-lote-contagem aria-live="polite"></span>
+        <button type="submit" class="botao botao--primario">Salvar check-ins</button>
+      </div>
+    </form>
+    {% if pagina %}{% include "core/_paginacao.html" %}{% endif %}
+  {% else %}
+    <p class="vazio">{% if filtrado %}Nenhum KR ativo encontrado com esses filtros.{% else %}Nenhum KR ativo nos ciclos em andamento hoje.{% endif %}</p>
+  {% endif %}
+  <script src="{% static 'js/atualizar_krs.js' %}" defer></script>
+{% endblock %}

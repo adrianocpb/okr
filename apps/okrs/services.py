@@ -51,6 +51,8 @@ def criar_objetivo(*, empresa_id: int, dados: dict, ator: Ator, escopo: EscopoAc
     if empresa.arquivado:
         raise ErroDeNegocio("Empresa arquivada não pode receber novos objetivos.")
     dados = _resolver_referencias({k: v for k, v in dados.items() if k in CAMPOS_EDITAVEIS})
+    if dados.get("ciclo"):
+        dados["ciclo"].exigir_aberto()
     return services.criar(Objetivo(empresa=empresa, **dados), ator=ator)
 
 
@@ -59,7 +61,10 @@ def atualizar_objetivo(
 ) -> Objetivo:
     """Atualiza o objetivo. A empresa não muda após a criação."""
     objetivo = selectors.obter_objetivo(escopo, objetivo_id)
+    objetivo.ciclo.exigir_aberto()
     dados = _resolver_referencias({k: v for k, v in dados.items() if k in CAMPOS_EDITAVEIS})
+    if dados.get("ciclo"):
+        dados["ciclo"].exigir_aberto()
     return services.atualizar(objetivo, dados, versao_esperada=versao, ator=ator)
 
 
@@ -68,6 +73,7 @@ def cancelar_objetivo(
 ) -> Objetivo:
     """Cancela o objetivo (o histórico e os check-ins continuam preservados)."""
     objetivo = selectors.obter_objetivo(escopo, objetivo_id)
+    objetivo.ciclo.exigir_aberto()
     if objetivo.status == Objetivo.Status.CANCELADO:
         raise ErroDeNegocio("Este objetivo já está cancelado.")
     dados = {"status": Objetivo.Status.CANCELADO, "comentario_status": motivo}
@@ -99,6 +105,7 @@ def excluir_objetivo(objetivo_id: int, *, ator: Ator, escopo: EscopoAcesso) -> s
     com registro no histórico do outro objetivo. Devolve o título excluído.
     """
     objetivo = selectors.obter_objetivo(escopo, objetivo_id)
+    objetivo.ciclo.exigir_aberto()
     motivo = motivo_para_nao_excluir(objetivo)
     if motivo:
         raise ErroDeNegocio(motivo)
@@ -224,6 +231,7 @@ def _dados_kr(dados: dict) -> dict:
 
 def criar_kr(*, objetivo_id: int, dados: dict, ator: Ator, escopo: EscopoAcesso) -> ResultadoChave:
     objetivo = selectors.obter_objetivo(escopo, objetivo_id)
+    objetivo.ciclo.exigir_aberto()
     if objetivo.encerrado:
         raise ErroDeNegocio("Objetivo concluído ou cancelado não recebe novos KRs.")
     return services.criar(ResultadoChave(objetivo=objetivo, **_dados_kr(dados)), ator=ator)
@@ -234,6 +242,7 @@ def atualizar_kr(
 ) -> ResultadoChave:
     """Atualiza o KR. O objetivo ao qual pertence não muda."""
     kr = selectors.obter_kr(escopo, kr_id)
+    kr.objetivo.ciclo.exigir_aberto()
     return services.atualizar(kr, _dados_kr(dados), versao_esperada=versao, ator=ator)
 
 
@@ -242,6 +251,7 @@ def adicionar_marco(
     kr_id: int, *, descricao: str, prazo=None, ator: Ator, escopo: EscopoAcesso
 ) -> Marco:
     kr = selectors.obter_kr(escopo, kr_id)
+    kr.objetivo.ciclo.exigir_aberto()
     if kr.tipo_medicao != ResultadoChave.TipoMedicao.MARCOS:
         raise ErroDeNegocio("Marcos só podem ser cadastrados em KRs do tipo Marcos.")
     ultima = kr.marcos.aggregate(maior=Max("ordem"))["maior"] or 0
@@ -263,6 +273,7 @@ def remover_marco(marco_id: int, *, ator: Ator, escopo: EscopoAcesso) -> None:
     if marco is None:
         raise ErroDeNegocio("Marco não encontrado.")
     kr = selectors.obter_kr(escopo, marco.kr_id)
+    kr.objetivo.ciclo.exigir_aberto()
     if marco.itens_checkin.exists():
         raise ErroDeNegocio("Este marco já foi registrado em check-ins e não pode ser removido.")
     registrar_alteracao(
@@ -276,7 +287,15 @@ def remover_marco(marco_id: int, *, ator: Ator, escopo: EscopoAcesso) -> None:
 
 # ------------------------------------------------------------- iniciativas
 
-CAMPOS_INICIATIVA = ("titulo", "descricao", "responsavel", "prazo", "status")
+CAMPOS_INICIATIVA = (
+    "titulo",
+    "descricao",
+    "responsavel",
+    "prioridade",
+    "data_inicio",
+    "prazo",
+    "status",
+)
 
 
 def _dados_iniciativa(dados: dict) -> dict:
@@ -314,6 +333,7 @@ def criar_iniciativa(
     *, objetivo_id: int, dados: dict, kr_ids=(), ator: Ator, escopo: EscopoAcesso
 ) -> Iniciativa:
     objetivo = selectors.obter_objetivo(escopo, objetivo_id)
+    objetivo.ciclo.exigir_aberto()
     if objetivo.encerrado:
         raise ErroDeNegocio("Objetivo concluído ou cancelado não recebe novas iniciativas.")
     krs = _krs_do_objetivo(objetivo, kr_ids)

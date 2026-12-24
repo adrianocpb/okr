@@ -3,6 +3,8 @@ from datetime import date
 from django import forms
 
 from apps.acompanhamento.models import CheckIn
+from apps.cadastros.models import Ciclo
+from apps.core.formularios import CampoVersao
 from apps.okrs import selectors as okrs
 from apps.okrs.forms import CampoPessoa, CampoValor, _decimal_para_formulario
 from apps.okrs.models import Iniciativa, Marco, ResultadoChave
@@ -157,3 +159,214 @@ class AtualizacaoIniciativaForm(forms.Form):
         self.fields["autor_informado"].queryset = okrs.pessoas_para_responsabilidade(
             iniciativa.objetivo.empresa
         )
+
+
+class DadosDoLoteForm(forms.Form):
+    """Dados comuns a todos os check-ins da tela "Atualizar KRs"."""
+
+    data_referencia = forms.DateField(
+        label="Data de referência",
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+    )
+    confirmar_ciclo_encerrado = forms.BooleanField(
+        label="Confirmo o registro de check-ins após o fim do ciclo", required=False
+    )
+
+    def __init__(self, *args, com_ciclo_terminado: bool, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not com_ciclo_terminado:
+            del self.fields["confirmar_ciclo_encerrado"]
+
+
+class LinhaCheckInForm(forms.Form):
+    """Uma linha (um KR) da tela "Atualizar KRs". Espera `kr.situacao` preenchida.
+
+    Linha em branco é ignorada. Numa linha preenchida, o que ficar em branco repete o
+    último check-in (valor e status), para confirmar que nada mudou sem redigitar.
+    """
+
+    valor = CampoValor()
+    concluido = forms.ChoiceField(
+        choices=[("", "Sem mudança"), ("sim", "Sim"), ("nao", "Não")], required=False
+    )
+    marcos = forms.ModelMultipleChoiceField(
+        queryset=Marco.objects.none(), required=False, widget=forms.CheckboxSelectMultiple
+    )
+    status_informado = forms.ChoiceField(required=False)
+    comentario = forms.CharField(
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "O que avançou ou travou (opcional)"}),
+    )
+
+    def __init__(self, *args, kr: ResultadoChave, **kwargs):
+        self.kr = kr
+        self.vigente = kr.situacao.vigente
+        kwargs.setdefault("prefix", f"kr-{kr.pk}")
+        self.marcos_atuais = set()
+        if kr.tipo_medicao == Tipo.MARCOS and self.vigente:
+            self.marcos_atuais = {m.pk for m in self.vigente.marcos_concluidos.all()}
+            kwargs.setdefault("initial", {})["marcos"] = sorted(self.marcos_atuais)
+        super().__init__(*args, **kwargs)
+
+        usado = {
+            Tipo.NUMERICO: "valor",
+            Tipo.MANUTENCAO: "valor",
+            Tipo.BINARIO: "concluido",
+            Tipo.MARCOS: "marcos",
+        }[kr.tipo_medicao]
+        for nome in {"valor", "concluido", "marcos"} - {usado}:
+            del self.fields[nome]
+        self.campo_da_medida = usado
+        if usado == "marcos":
+            self.fields["marcos"].queryset = kr.marcos.all()
+        elif usado == "valor" and self.vigente:
+            self.fields["valor"].widget.attrs["placeholder"] = _decimal_para_formulario(
+                self.vigente.valor
+            )
+        vazio = f"{kr.situacao.status_rotulo} (atual)" if self.vigente else "Escolha…"
+        self.fields["status_informado"].choices = [("", vazio), *CheckIn.Status.choices]
+        rotulos = {
+            usado: "Novo valor",
+            "status_informado": "Status",
+            "comentario": "Comentário",
+        }
+        for nome, rotulo in rotulos.items():
+            self.fields[nome].label = rotulo
+            if nome != "marcos":
+                self.fields[nome].widget.attrs["aria-label"] = f"{rotulo} — {kr.titulo}"
+
+    @property
+    def objetivo(self):
+        return self.kr.objetivo
+
+    @property
+    def medida(self):
+        return self[self.campo_da_medida]
+
+    @property
+    def preenchida(self) -> bool:
+        dados = self.cleaned_data
+        if self.campo_da_medida == "marcos":
+            mudou = {m.pk for m in dados.get("marcos") or []} != self.marcos_atuais
+        else:
+            mudou = dados.get(self.campo_da_medida) not in (None, "")
+        return bool(mudou or dados.get("status_informado") or dados.get("comentario"))
+
+    def clean(self):
+        dados = super().clean()
+        if self.errors or not self.preenchida:
+            return dados
+        if not self.vigente:
+            if not dados.get("status_informado"):
+                self.add_error("status_informado", "Escolha o status.")
+            if self.campo_da_medida != "marcos" and dados.get(self.campo_da_medida) in (None, ""):
+                self.add_error(self.campo_da_medida, "Informe o valor do primeiro check-in.")
+        return dados
+
+    def validar_data(self, data_referencia: date) -> None:
+        """Repetir o último valor numa data anterior a ele inventaria uma medição."""
+        if not self.vigente or data_referencia >= self.vigente.data_referencia:
+            return
+        dados = self.cleaned_data
+        repetiu = self.campo_da_medida != "marcos" and dados.get(self.campo_da_medida) in (None, "")
+        if repetiu or not dados.get("status_informado"):
+            self.add_error(
+                None,
+                f"O último check-in é de {self.vigente.data_referencia:%d/%m/%Y}. "
+                "Para uma data anterior, informe o valor e o status.",
+            )
+
+    def dados(self) -> dict:
+        dados = {
+            "status_informado": self.cleaned_data.get("status_informado")
+            or self.vigente.status_informado,
+            "comentario": self.cleaned_data.get("comentario"),
+            # O check-in fica em nome do responsável pelo KR; quem está logado
+            # aparece como "registrado por".
+            "autor_informado": self.kr.responsavel,
+        }
+        medida = self.cleaned_data.get(self.campo_da_medida)
+        if self.campo_da_medida == "marcos":
+            dados["marcos_ids"] = [m.pk for m in medida]
+        elif self.campo_da_medida == "concluido":
+            dados["concluido"] = medida == "sim" if medida else self.vigente.concluido
+        else:
+            dados["valor"] = medida if medida is not None else self.vigente.valor
+        return dados
+
+
+class EncerramentoForm(forms.Form):
+    """Nota e aprendizado de cada objetivo, mais o aprendizado do ciclo."""
+
+    aprendizados = forms.CharField(
+        label="O que aprendemos neste ciclo",
+        widget=forms.Textarea(attrs={"rows": 4}),
+        help_text="O que funcionou, o que travou e por quê.",
+    )
+    proximo_ciclo = forms.CharField(
+        label="O que muda no próximo ciclo",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Aparece na tela do ciclo seguinte.",
+    )
+    confirmar_antecipado = forms.BooleanField(
+        label="Confirmo o encerramento antes do fim do ciclo", required=False
+    )
+    versao = CampoVersao()
+
+    def __init__(self, *args, ciclo: Ciclo, objetivos: list, hoje: date, **kwargs):
+        inicial = {
+            "aprendizados": ciclo.aprendizados,
+            "proximo_ciclo": ciclo.proximo_ciclo,
+            "versao": ciclo.versao,
+        }
+        super().__init__(*args, initial=inicial, **kwargs)
+        self.objetivos = objetivos
+        if hoje > ciclo.data_fim:
+            del self.fields["confirmar_antecipado"]
+        for objetivo in objetivos:
+            self.fields[f"nota_{objetivo.pk}"] = CampoValor(
+                label="Nota",
+                required=True,
+                min_value=0,
+                max_value=1,
+                max_digits=2,
+                decimal_places=1,
+                initial=_decimal_para_formulario(objetivo.nota_sugerida),
+                error_messages={
+                    "min_value": "Use uma nota de 0,0 a 1,0.",
+                    "max_value": "Use uma nota de 0,0 a 1,0.",
+                    "max_digits": "Use uma nota de 0,0 a 1,0, com uma casa.",
+                    "max_decimal_places": "Use uma nota com uma casa decimal, como 0,7.",
+                    "max_whole_digits": "Use uma nota de 0,0 a 1,0.",
+                },
+            )
+            self.fields[f"aprendizado_{objetivo.pk}"] = forms.CharField(
+                label="Aprendizado deste objetivo",
+                required=False,
+                initial=objetivo.aprendizado,
+                widget=forms.Textarea(attrs={"rows": 2}),
+            )
+
+    def linhas(self):
+        """(objetivo, campo da nota, campo do aprendizado), para o template."""
+        for objetivo in self.objetivos:
+            yield objetivo, self[f"nota_{objetivo.pk}"], self[f"aprendizado_{objetivo.pk}"]
+
+    def avaliacoes(self) -> dict[int, dict]:
+        return {
+            objetivo.pk: {
+                "nota": self.cleaned_data[f"nota_{objetivo.pk}"],
+                "aprendizado": self.cleaned_data[f"aprendizado_{objetivo.pk}"],
+            }
+            for objetivo in self.objetivos
+        }
+
+
+class ReabrirCicloForm(forms.Form):
+    motivo = forms.CharField(
+        label="Motivo da reabertura",
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Fica registrado no histórico do ciclo.",
+    )
+    versao = CampoVersao()

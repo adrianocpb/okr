@@ -1,0 +1,2 @@
+{# Selo de prioridade da iniciativa. Espera `iniciativa`. #}
+<span class="selo {% if iniciativa.prioridade == 1 %}selo--erro{% elif iniciativa.prioridade == 2 %}selo--alerta{% else %}selo--neutro{% endif %}">{{ iniciativa.get_prioridade_display }}</span>

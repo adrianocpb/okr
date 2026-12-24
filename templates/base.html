@@ -17,6 +17,7 @@
   <link rel="preload" href="{% static 'fonts/public-sans-latin-400-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <script src="{% static 'js/layout.js' %}" defer></script>
+  <script src="{% static 'js/ordenar_tabela.js' %}" defer></script>
 </head>
 <body class="app">
   <a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
@@ -36,11 +37,13 @@
       {# Os itens de menu entram à medida que cada módulo é entregue (ver docs/PLANO_IMPLEMENTACAO.md). #}
       <p class="navegacao__grupo">Gestão</p>
       <a class="navegacao__item" href="{{ url_painel }}"{% if request.path == url_painel %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="painel" %}<span class="navegacao__rotulo">Painel</span></a>
+      <a class="navegacao__item" href="{% url 'cadastros:ciclo_lista' %}"{% if '/ciclos/' in request.path %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="ciclo" %}<span class="navegacao__rotulo">Ciclos</span></a>
       <a class="navegacao__item" href="{% url 'okrs:objetivo_lista' %}"{% if '/objetivos/' in request.path %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="alvo" %}<span class="navegacao__rotulo">Objetivos</span></a>
+      {% url 'acompanhamento:atualizar_krs' as url_atualizar %}
+      <a class="navegacao__item" href="{{ url_atualizar }}"{% if request.path == url_atualizar %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="atualizar" %}<span class="navegacao__rotulo">Atualizar KRs</span></a>
       <p class="navegacao__grupo">Cadastros</p>
       <a class="navegacao__item" href="{% url 'cadastros:empresa_lista' %}"{% if '/empresas/' in request.path %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="empresa" %}<span class="navegacao__rotulo">Empresas</span></a>
       <a class="navegacao__item" href="{% url 'cadastros:pessoa_lista' %}"{% if '/pessoas/' in request.path %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="pessoas" %}<span class="navegacao__rotulo">Pessoas</span></a>
-      <a class="navegacao__item" href="{% url 'cadastros:ciclo_lista' %}"{% if '/ciclos/' in request.path %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="ciclo" %}<span class="navegacao__rotulo">Ciclos</span></a>
       <p class="navegacao__grupo">Sistema</p>
       <a class="navegacao__item" href="{% url 'auditoria:auditoria_lista' %}"{% if '/auditoria/' in request.path %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="auditoria" %}<span class="navegacao__rotulo">Auditoria</span></a>
       {% if user.administrador %}

@@ -348,6 +348,7 @@ def atualizar_ciclo(
     ciclo = selectors.obter_ciclo(escopo, ciclo_id)
     if ciclo.arquivado:
         raise ErroDeNegocio("Reative o ciclo antes de editá-lo.")
+    ciclo.exigir_aberto()
     permitidos = {"data_inicio", "data_fim"} | (
         {"ano"} if ciclo.tipo == Ciclo.Tipo.ANUAL else {Ciclo.SUBCICLOS[ciclo.tipo][0]}
     )

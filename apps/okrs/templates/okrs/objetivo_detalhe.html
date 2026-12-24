@@ -14,12 +14,17 @@
     <h1>{{ objetivo.titulo }}</h1>
     <div class="acoes">
       <a class="botao" href="{% url 'acompanhamento:linha_do_tempo' objetivo.pk %}">Linha do tempo</a>
+      {% if not objetivo.ciclo.fechado %}
       {% if objetivo.status != "cancelado" %}<a class="botao" href="{% url 'okrs:objetivo_cancelar' objetivo.pk %}">Cancelar objetivo</a>{% endif %}
       {% if user.administrador %}<a class="botao botao--perigo" href="{% url 'okrs:objetivo_excluir' objetivo.pk %}">Excluir</a>{% endif %}
       <a class="botao botao--primario" href="{% url 'okrs:objetivo_editar' objetivo.pk %}">Editar</a>
+      {% endif %}
     </div>
   </div>
 
+  {% if objetivo.ciclo.fechado %}
+    <p class="aviso aviso--neutro">O ciclo <a href="{% url 'cadastros:ciclo_detalhe' objetivo.ciclo.pk %}">{{ objetivo.ciclo.rotulo }}</a> foi encerrado com nota e não aceita mais mudanças.</p>
+  {% endif %}
   {% if objetivo.mesma_pessoa_owner_sponsor %}
     <p class="aviso aviso--alerta">Owner e Sponsor são a mesma pessoa.</p>
   {% endif %}
@@ -32,9 +37,11 @@
     <dl class="situacao">
       <dt>Empresa</dt><dd><a href="{% url 'cadastros:empresa_detalhe' objetivo.empresa.pk %}">{{ objetivo.empresa }}</a></dd>
       <dt>Ciclo</dt><dd><a href="{% url 'cadastros:ciclo_detalhe' objetivo.ciclo.pk %}">{{ objetivo.ciclo.rotulo }}</a> <span class="texto-suave">({{ objetivo.ciclo.periodo }})</span></dd>
-      <dt>Owner</dt><dd><a href="{% url 'cadastros:pessoa_detalhe' objetivo.owner.pk %}">{{ objetivo.owner.nome }}</a>{% if objetivo.owner.arquivado %} <span class="selo selo--neutro">arquivada</span>{% endif %}</dd>
-      <dt>Sponsor</dt><dd><a href="{% url 'cadastros:pessoa_detalhe' objetivo.sponsor.pk %}">{{ objetivo.sponsor.nome }}</a>{% if objetivo.sponsor.arquivado %} <span class="selo selo--neutro">arquivada</span>{% endif %}</dd>
+      <dt>Owner {% include "core/_papel_info.html" with papel="owner" %}</dt><dd><a href="{% url 'cadastros:pessoa_detalhe' objetivo.owner.pk %}">{{ objetivo.owner.nome }}</a>{% if objetivo.owner.arquivado %} <span class="selo selo--neutro">arquivada</span>{% endif %}</dd>
+      <dt>Sponsor {% include "core/_papel_info.html" with papel="sponsor" %}</dt><dd><a href="{% url 'cadastros:pessoa_detalhe' objetivo.sponsor.pk %}">{{ objetivo.sponsor.nome }}</a>{% if objetivo.sponsor.arquivado %} <span class="selo selo--neutro">arquivada</span>{% endif %}</dd>
       <dt>Status</dt><dd>{% include "okrs/_status.html" %}</dd>
+      {% if objetivo.ciclo.fechado and objetivo.nota is not None %}<dt>Nota</dt><dd><strong class="nota">{{ objetivo.nota }}</strong></dd>{% endif %}
+      {% if objetivo.ciclo.fechado and objetivo.aprendizado %}<dt>Aprendizado</dt><dd>{{ objetivo.aprendizado|linebreaksbr }}</dd>{% endif %}
       {% if objetivo.comentario_status %}<dt>Comentário do status</dt><dd>{{ objetivo.comentario_status|linebreaksbr }}</dd>{% endif %}
     </dl>
     {% if objetivo.descricao %}
@@ -46,7 +53,7 @@
   <section class="cartao" aria-labelledby="titulo-krs">
     <div class="cabecalho-secao">
       <h2 id="titulo-krs">Resultados-chave (KRs)</h2>
-      {% if not objetivo.encerrado %}<a class="botao botao--primario" href="{% url 'okrs:kr_novo' objetivo.pk %}">{% include "_icone.html" with nome="mais" %}Novo KR</a>{% endif %}
+      {% if not objetivo.encerrado and not objetivo.ciclo.fechado %}<a class="botao botao--primario" href="{% url 'okrs:kr_novo' objetivo.pk %}">{% include "_icone.html" with nome="mais" %}Novo KR</a>{% endif %}
     </div>
     {% if krs %}
       <p class="texto-suave">Cada KR tem sua própria medida e seu próprio progresso; os percentuais não são somados entre KRs.</p>
@@ -76,23 +83,10 @@
   <section class="cartao" aria-labelledby="titulo-iniciativas">
     <div class="cabecalho-secao">
       <h2 id="titulo-iniciativas">Iniciativas</h2>
-      {% if not objetivo.encerrado %}<a class="botao" href="{% url 'okrs:iniciativa_nova' objetivo.pk %}">{% include "_icone.html" with nome="mais" %}Nova iniciativa</a>{% endif %}
+      {% if not objetivo.encerrado and not objetivo.ciclo.fechado %}<a class="botao" href="{% url 'okrs:iniciativa_nova' objetivo.pk %}">{% include "_icone.html" with nome="mais" %}Nova iniciativa</a>{% endif %}
     </div>
     {% if iniciativas %}
-      <table class="tabela tabela--compacta">
-        <thead><tr><th scope="col">Iniciativa</th><th scope="col">Responsável</th><th scope="col">Prazo</th><th scope="col">KRs</th><th scope="col">Status</th></tr></thead>
-        <tbody>
-          {% for iniciativa in iniciativas %}
-            <tr>
-              <td><a href="{% url 'okrs:iniciativa_detalhe' iniciativa.pk %}">{{ iniciativa.titulo }}</a></td>
-              <td>{{ iniciativa.responsavel.nome }}</td>
-              <td>{{ iniciativa.prazo|date:"d/m/Y"|default:"—" }}</td>
-              <td>{% for kr in iniciativa.krs.all %}{{ kr.titulo }}{% if not forloop.last %}; {% endif %}{% empty %}<span class="texto-suave">Objetivo</span>{% endfor %}</td>
-              <td>{% include "okrs/_iniciativa_status.html" %}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      {% include "okrs/_iniciativas_tabela.html" %}
     {% else %}
       <p class="texto-suave">Nenhuma iniciativa cadastrada. Iniciativas são as ações para alcançar o objetivo e os KRs.</p>
     {% endif %}

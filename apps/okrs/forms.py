@@ -27,13 +27,13 @@ class ObjetivoForm(forms.Form):
         label="Owner",
         queryset=Pessoa.objects.none(),
         empty_label="Selecione…",
-        help_text="Responsável pela condução do objetivo.",
+        help_text="Faz acontecer: conduz o objetivo no dia a dia.",
     )
     sponsor = CampoPessoa(
         label="Sponsor",
         queryset=Pessoa.objects.none(),
         empty_label="Selecione…",
-        help_text="Patrocinador: apoia e ajuda a remover impedimentos.",
+        help_text="Abre caminhos: apoia o objetivo em nível executivo.",
     )
     status = forms.ChoiceField(
         label="Status", choices=Objetivo.Status.choices, initial=Objetivo.Status.ATIVO
@@ -262,6 +262,17 @@ class CampoKRs(forms.ModelMultipleChoiceField):
         )
 
 
+CAMPOS_INICIATIVA = (
+    "titulo",
+    "descricao",
+    "responsavel",
+    "prioridade",
+    "data_inicio",
+    "prazo",
+    "status",
+)
+
+
 class IniciativaForm(forms.Form):
     titulo = forms.CharField(label="Título", max_length=200)
     descricao = forms.CharField(
@@ -272,6 +283,17 @@ class IniciativaForm(forms.Form):
         queryset=Pessoa.objects.none(),
         empty_label="Selecione…",
         help_text="Responsável principal pela execução.",
+    )
+    prioridade = forms.TypedChoiceField(
+        label="Prioridade",
+        choices=Iniciativa.Prioridade.choices,
+        coerce=int,
+        initial=Iniciativa.Prioridade.MEDIA,
+    )
+    data_inicio = forms.DateField(
+        label="Data de início",
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
     )
     prazo = forms.DateField(
         label="Prazo",
@@ -300,6 +322,8 @@ class IniciativaForm(forms.Form):
                     "titulo": iniciativa.titulo,
                     "descricao": iniciativa.descricao,
                     "responsavel": iniciativa.responsavel_id,
+                    "prioridade": iniciativa.prioridade,
+                    "data_inicio": iniciativa.data_inicio,
                     "prazo": iniciativa.prazo,
                     "status": iniciativa.status,
                     "krs": [kr.pk for kr in iniciativa.krs.all()],
@@ -313,10 +337,7 @@ class IniciativaForm(forms.Form):
         self.fields["krs"].queryset = objetivo.krs.order_by("id")
 
     def dados(self) -> dict:
-        return {
-            campo: self.cleaned_data[campo]
-            for campo in ("titulo", "descricao", "responsavel", "prazo", "status")
-        }
+        return {campo: self.cleaned_data[campo] for campo in CAMPOS_INICIATIVA}
 
     def kr_ids(self) -> list[int]:
         return [kr.pk for kr in self.cleaned_data["krs"]]

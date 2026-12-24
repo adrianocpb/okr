@@ -5,6 +5,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from apps.acompanhamento import encerramento
 from apps.auditoria.selectors import historico_legivel
 from apps.cadastros import selectors, services
 from apps.cadastros.forms import CicloAnualForm, CicloEdicaoForm, TrimestreForm
@@ -82,7 +83,13 @@ def ciclo_detalhe(request, pk):
     ciclo = selectors.obter_ciclo(escopo, pk)
     objetivos = list(okrs_selectors.listar_objetivos(escopo, ciclo_id=ciclo.pk))
     okrs_selectors.detalhar_objetivos(objetivos)
-    contexto = {"ciclo": ciclo, "objetivos": objetivos, "historico": historico_legivel(ciclo)}
+    contexto = {
+        "ciclo": ciclo,
+        "objetivos": objetivos,
+        "historico": historico_legivel(ciclo),
+        "pode_encerrar": not encerramento.motivo_para_nao_encerrar(ciclo),
+        "ciclo_anterior": encerramento.ciclo_anterior_encerrado(ciclo),
+    }
     if ciclo.tipo == Ciclo.Tipo.ANUAL:
         okrs_selectors.marcar_desdobramento(objetivos)
         trimestres = list(_com_contagem(selectors.subciclos_do_ciclo(ciclo, Ciclo.Tipo.TRIMESTRAL)))

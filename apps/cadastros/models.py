@@ -5,6 +5,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
+from apps.core.erros import ErroDeNegocio
 from apps.core.models import ModeloArquivavel
 from apps.core.texto import chave_busca, espacos_simples
 
@@ -167,6 +168,22 @@ class Ciclo(ModeloArquivavel):
     data_inicio = models.DateField("data de início")
     data_fim = models.DateField("data de término")
 
+    # Encerramento com nota (RF-51). É diferente da situação "Encerrado", que só
+    # olha as datas: aqui alguém avaliou o ciclo, e ele deixa de aceitar mudanças.
+    fechado_em = models.DateTimeField("encerrado em", null=True, blank=True, editable=False)
+    nota = models.DecimalField(
+        "nota",
+        max_digits=2,
+        decimal_places=1,
+        null=True,
+        blank=True,
+        editable=False,
+        validators=[MinValueValidator(0), MaxValueValidator(1)],
+    )
+    aprendizados = models.TextField("aprendizados", blank=True, editable=False)
+    proximo_ciclo = models.TextField("o que muda no próximo ciclo", blank=True, editable=False)
+    motivo_reabertura = models.TextField("motivo da reabertura", blank=True, editable=False)
+
     class Meta:
         verbose_name = "ciclo"
         verbose_name_plural = "ciclos"
@@ -220,6 +237,18 @@ class Ciclo(ModeloArquivavel):
 
     def __str__(self):
         return f"{self.empresa.sigla} · {self.rotulo}"
+
+    @property
+    def fechado(self) -> bool:
+        """Encerrado com nota: não aceita mudanças até ser reaberto."""
+        return self.fechado_em is not None
+
+    def exigir_aberto(self) -> None:
+        if self.fechado:
+            raise ErroDeNegocio(
+                f"O ciclo {self.rotulo} foi encerrado com nota e não aceita mudanças. "
+                "Um administrador pode reabri-lo na tela do ciclo."
+            )
 
     @property
     def eh_subciclo(self) -> bool:

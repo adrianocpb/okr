@@ -19,7 +19,12 @@
 
   <form method="post" class="formulario cartao" novalidate>
     {% csrf_token %}
-    {{ form }}
+    {{ form.non_field_errors }}
+    {{ form.versao }}
+    {% for campo in form.visible_fields %}
+      {% if campo.name == "owner" or campo.name == "sponsor" %}{% include "core/_campo.html" with campo=campo papel=campo.name %}
+      {% else %}{% include "core/_campo.html" with campo=campo %}{% endif %}
+    {% endfor %}
     <div class="acoes">
       <button type="submit" class="botao botao--primario">Salvar</button>
       <a class="botao" href="{% if objetivo %}{% url 'okrs:objetivo_detalhe' objetivo.pk %}{% else %}{% url 'okrs:objetivo_lista' %}{% endif %}">Cancelar</a>

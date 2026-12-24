@@ -177,6 +177,7 @@ def entradas_legiveis(registros) -> list[EntradaHistorico]:
             )
             for campo, valores in registro.alteracoes.items()
         ]
+        mudancas = [m for m in mudancas if m.antes != m.depois]
         entradas.append(
             EntradaHistorico(
                 data_hora=registro.data_hora,

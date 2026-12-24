@@ -58,6 +58,17 @@ class Objetivo(ModeloBase):
     )
     status = models.CharField("status", max_length=12, choices=Status.choices, default=Status.ATIVO)
     comentario_status = models.TextField("comentário do status", blank=True)
+    # Preenchidos no encerramento do ciclo (RF-51).
+    nota = models.DecimalField(
+        "nota",
+        max_digits=2,
+        decimal_places=1,
+        null=True,
+        blank=True,
+        editable=False,
+        validators=[MinValueValidator(0), MaxValueValidator(1)],
+    )
+    aprendizado = models.TextField("aprendizado", blank=True, editable=False)
     chave_titulo = models.CharField(max_length=200, editable=False, db_index=True)
 
     campos_nao_auditados = frozenset({"chave_titulo"})
@@ -370,6 +381,12 @@ class Iniciativa(ModeloBase):
         CONCLUIDA = "concluida", "Concluída"
         CANCELADA = "cancelada", "Cancelada"
 
+    class Prioridade(models.IntegerChoices):
+        # Número menor vem primeiro na ordenação.
+        ALTA = 1, "Alta"
+        MEDIA = 2, "Média"
+        BAIXA = 3, "Baixa"
+
     STATUS_ENCERRADOS = frozenset({Status.CONCLUIDA, Status.CANCELADA})
 
     objetivo = models.ForeignKey(
@@ -383,6 +400,10 @@ class Iniciativa(ModeloBase):
         related_name="iniciativas_como_responsavel",
         verbose_name="responsável",
     )
+    prioridade = models.PositiveSmallIntegerField(
+        "prioridade", choices=Prioridade.choices, default=Prioridade.MEDIA
+    )
+    data_inicio = models.DateField("data de início", null=True, blank=True)
     prazo = models.DateField("prazo", null=True, blank=True)
     status = models.CharField(
         "status", max_length=12, choices=Status.choices, default=Status.NAO_INICIADA
@@ -427,6 +448,8 @@ class Iniciativa(ModeloBase):
             self.data_conclusao = self.data_conclusao or timezone.localdate()
         else:
             self.data_conclusao = None
+        if self.data_inicio and self.prazo and self.prazo < self.data_inicio:
+            raise ValidationError({"prazo": "O prazo não pode ser anterior à data de início."})
 
         anterior = (
             Iniciativa.objects.filter(pk=self.pk).values("responsavel_id").first()

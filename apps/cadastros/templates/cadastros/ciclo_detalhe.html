@@ -19,6 +19,7 @@
         <span class="selo selo--neutro">{{ ciclo.empresa.sigla }}</span>
         <h1>{% if ciclo.eh_subciclo %}{{ ciclo.sigla_subciclo }} {{ ciclo.ano|unlocalize }}{% else %}Ciclo anual {{ ciclo.ano|unlocalize }}{% endif %}</h1>
         {% include "cadastros/_ciclo_situacao.html" %}
+        {% if ciclo.fechado %}<span class="selo selo--ok">Nota {{ ciclo.nota }}</span>{% endif %}
       </div>
       <p class="cabecalho-pagina__subtitulo">
         {% if ciclo.eh_subciclo %}{{ ciclo.get_tipo_display }} de {{ ciclo.periodo }} · parte do <a href="{% url 'cadastros:ciclo_detalhe' ciclo.ciclo_anual.pk %}">ciclo anual {{ ciclo.ano|unlocalize }}</a>
@@ -26,8 +27,11 @@
       </p>
     </div>
     <div class="acoes">
-      {% if not ciclo.arquivado %}
+      {% if ciclo.fechado %}
+        {% if user.administrador and not ciclo.arquivado %}<a class="botao" href="{% url 'acompanhamento:ciclo_reabrir' ciclo.pk %}">Reabrir ciclo</a>{% endif %}
+      {% elif not ciclo.arquivado %}
         {% if not ciclo.empresa.arquivado %}<a class="botao botao--primario" href="{% url 'okrs:objetivo_novo' %}?empresa={{ ciclo.empresa.pk }}&amp;ciclo={{ ciclo.pk }}">{% include "_icone.html" with nome="mais" %}Novo objetivo {% if ciclo.eh_subciclo %}do {{ ciclo.sigla_subciclo }}{% else %}anual{% endif %}</a>{% endif %}
+        {% if pode_encerrar %}<a class="botao" href="{% url 'acompanhamento:ciclo_encerrar' ciclo.pk %}">Encerrar com nota</a>{% endif %}
         <a class="botao" href="{% url 'cadastros:ciclo_editar' ciclo.pk %}">Editar</a>
         <form method="post" action="{% url 'cadastros:ciclo_arquivar' ciclo.pk %}">
           {% csrf_token %}
@@ -48,6 +52,27 @@
     <p class="aviso aviso--neutro">Ciclo arquivado em {{ ciclo.arquivado_em|date:"d/m/Y H:i" }}. Ele não recebe novos objetivos; os dados e o histórico continuam disponíveis.</p>
   {% endif %}
 
+  {% if ciclo.fechado %}
+    <section class="cartao" aria-labelledby="titulo-encerramento">
+      <h2 id="titulo-encerramento">Encerramento</h2>
+      <p class="texto-suave">Encerrado em {{ ciclo.fechado_em|date:"d/m/Y" }}. O ciclo não aceita mais mudanças.</p>
+      <dl class="situacao">
+        <dt>Nota do ciclo</dt><dd><strong class="nota">{{ ciclo.nota }}</strong> <span class="texto-suave">média das notas dos objetivos</span></dd>
+        <dt>O que aprendemos</dt><dd>{{ ciclo.aprendizados|linebreaksbr }}</dd>
+        {% if ciclo.proximo_ciclo %}<dt>O que muda no próximo ciclo</dt><dd>{{ ciclo.proximo_ciclo|linebreaksbr }}</dd>{% endif %}
+      </dl>
+    </section>
+  {% elif pode_encerrar and ciclo.situacao == "encerrado" %}
+    <p class="aviso aviso--alerta">O período deste ciclo terminou. <a href="{% url 'acompanhamento:ciclo_encerrar' ciclo.pk %}">Encerre com nota e aprendizado</a>.</p>
+  {% endif %}
+  {% if ciclo_anterior and not ciclo.fechado %}
+    <section class="cartao" aria-labelledby="titulo-anterior">
+      <h2 id="titulo-anterior">Aprendizado do ciclo anterior</h2>
+      <p class="texto-suave"><a href="{% url 'cadastros:ciclo_detalhe' ciclo_anterior.pk %}">{{ ciclo_anterior }}</a> · nota {{ ciclo_anterior.nota }}</p>
+      <p>{% if ciclo_anterior.proximo_ciclo %}<strong>O que muda agora:</strong> {{ ciclo_anterior.proximo_ciclo|linebreaksbr }}{% else %}{{ ciclo_anterior.aprendizados|linebreaksbr }}{% endif %}</p>
+    </section>
+  {% endif %}
+
   {% if ciclo.eh_subciclo %}
     <nav class="passos-ciclo" aria-label="Outros {{ ciclo.get_tipo_display|lower }}s do ano">
       {% if anterior %}<a class="passo" href="{% url 'cadastros:ciclo_detalhe' anterior.pk %}" aria-label="Anterior: {{ anterior.sigla_subciclo }}">‹</a>{% endif %}
@@ -65,7 +90,7 @@
     <section class="cartao" aria-labelledby="titulo-subciclos">
       <div class="cabecalho-secao">
         <h2 id="titulo-subciclos">Ciclos menores</h2>
-        {% if not ciclo.arquivado %}
+        {% if not ciclo.arquivado and not ciclo.fechado %}
           <div class="acoes">
             {% if aba == "tri" and faltam_trimestres %}
               {% if pode_gerar %}
@@ -95,7 +120,7 @@
               <a class="subciclo{% if ciclo.situacao == 'em_andamento' and not ciclo.arquivado %} subciclo--atual{% endif %}" href="{% url 'cadastros:ciclo_detalhe' ciclo.pk %}">
                 <span class="subciclo__topo"><strong>{{ ciclo.sigla_subciclo }}</strong>{% include "cadastros/_ciclo_situacao.html" %}</span>
                 <span class="texto-suave">{{ ciclo.data_inicio|date:"d/m" }} a {{ ciclo.data_fim|date:"d/m" }}</span>
-                <span>{{ ciclo.total_objetivos }} objetivo{{ ciclo.total_objetivos|pluralize }}</span>
+                <span>{{ ciclo.total_objetivos }} objetivo{{ ciclo.total_objetivos|pluralize }}{% if ciclo.fechado %} · nota {{ ciclo.nota }}{% endif %}</span>
               </a>
             {% endwith %}
           {% endfor %}
@@ -139,7 +164,7 @@
         {% for anual in sem_desdobramento %}
           <li class="lista-simples__com-acao">
             <a href="{% url 'okrs:objetivo_detalhe' anual.pk %}">{{ anual.titulo }}</a>
-            {% if not ciclo.arquivado %}<a class="botao botao--pequeno" href="{% url 'okrs:objetivo_novo' %}?empresa={{ ciclo.empresa.pk }}&amp;ciclo={{ ciclo.pk }}">Criar objetivo do {{ ciclo.sigla_subciclo }}</a>{% endif %}
+            {% if not ciclo.arquivado and not ciclo.fechado %}<a class="botao botao--pequeno" href="{% url 'okrs:objetivo_novo' %}?empresa={{ ciclo.empresa.pk }}&amp;ciclo={{ ciclo.pk }}">Criar objetivo do {{ ciclo.sigla_subciclo }}</a>{% endif %}
           </li>
         {% endfor %}
       </ul>

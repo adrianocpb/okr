@@ -161,3 +161,13 @@ def test_detalhe_da_empresa_lista_ciclos(client, empresa):
 
 def test_menu_tem_ciclos(client):
     assert reverse("cadastros:ciclo_lista") in html(client.get(reverse("core:inicio")))
+
+
+def test_filtro_de_ano_sem_separador_de_milhar(client, empresa):
+    fabricas.ciclo_anual(empresa, 2026)
+    fabricas.ciclo_anual(empresa, 2027)
+
+    conteudo = html(client.get(reverse("cadastros:ciclo_lista"), {"ano": "2026"}))
+
+    assert '<option value="2026" selected>2026</option>' in conteudo
+    assert "ALF · 2027" not in conteudo.split('class="lista-ciclos"')[1]

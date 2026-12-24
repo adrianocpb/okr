@@ -28,6 +28,8 @@
     <dl class="situacao">
       <dt>Objetivo</dt><dd><a href="{% url 'okrs:objetivo_detalhe' objetivo.pk %}">{{ objetivo.titulo }}</a> <span class="texto-suave">({{ objetivo.empresa.sigla }} · {{ objetivo.ciclo.rotulo }})</span></dd>
       <dt>Responsável</dt><dd><a href="{% url 'cadastros:pessoa_detalhe' iniciativa.responsavel.pk %}">{{ iniciativa.responsavel.nome }}</a></dd>
+      <dt>Prioridade</dt><dd>{% include "okrs/_prioridade.html" %}</dd>
+      <dt>Início</dt><dd>{{ iniciativa.data_inicio|date:"d/m/Y"|default:"—" }}</dd>
       <dt>Prazo</dt><dd>{{ iniciativa.prazo|date:"d/m/Y"|default:"—" }}</dd>
       <dt>Status</dt><dd>{% with iniciativa=iniciativa %}{% include "okrs/_iniciativa_status.html" %}{% endwith %}</dd>
       {% if iniciativa.data_conclusao %}<dt>Concluída em</dt><dd>{{ iniciativa.data_conclusao|date:"d/m/Y" }}</dd>{% endif %}

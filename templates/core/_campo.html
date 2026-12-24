@@ -1,4 +1,4 @@
-{# Um campo de formulário com rótulo, ajuda e erros. Espera `campo`; opcional `tipos` (data-tipos). #}
+{# Um campo de formulário com rótulo, ajuda e erros. Espera `campo`; opcionais `tipos` (data-tipos) e `papel` (ícone de Owner/Sponsor). #}
 <div class="campo"{% if tipos %} data-tipos="{{ tipos }}"{% endif %}>
   {% if campo.field.widget.input_type == "radio" %}
     <fieldset>
@@ -7,7 +7,7 @@
       {{ campo }}
     </fieldset>
   {% else %}
-    {{ campo.label_tag }}
+    {% if papel %}<div class="campo__rotulo">{{ campo.label_tag }}{% include "core/_papel_info.html" %}</div>{% else %}{{ campo.label_tag }}{% endif %}
     {{ campo.errors }}
     {{ campo }}
   {% endif %}

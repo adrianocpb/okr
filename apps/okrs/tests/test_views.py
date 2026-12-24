@@ -168,3 +168,17 @@ def test_ciclo_e_empresa_mostram_objetivos(client, alfa):
 
 def test_menu_tem_objetivos(client):
     assert reverse("okrs:objetivo_lista") in html(client.get(reverse("core:inicio")))
+
+
+def test_owner_e_sponsor_tem_explicacao(client, alfa):
+    objetivo = alfa.objetivo()
+
+    for url in (
+        reverse("okrs:objetivo_novo") + f"?empresa={alfa.empresa.pk}",
+        reverse("okrs:objetivo_editar", args=[objetivo.pk]),
+        reverse("okrs:objetivo_detalhe", args=[objetivo.pk]),
+    ):
+        conteudo = html(client.get(url))
+        assert conteudo.count('id="info-owner"') == 1, url
+        assert conteudo.count('id="info-sponsor"') == 1, url
+        assert "faz acontecer" in conteudo and "abre caminhos" in conteudo
