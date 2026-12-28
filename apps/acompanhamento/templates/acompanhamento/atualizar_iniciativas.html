@@ -1,0 +1,13 @@
+{% extends "acompanhamento/_atualizar_base.html" %}
+
+{% block introducao %}Preencha só as iniciativas que quer atualizar; as demais ficam como estão. Se escrever só o comentário, o status atual se mantém. Cada linha entra no histórico da iniciativa, em nome do responsável e registrada pelo seu usuário.{% endblock %}
+
+{% block filtro_proprio %}
+    <label>Situação
+      <select name="situacao">
+        <option value="">Em aberto</option>
+        <option value="atrasadas"{% if filtros.situacao == "atrasadas" %} selected{% endif %}>Só atrasadas</option>
+        <option value="todas"{% if filtros.situacao == "todas" %} selected{% endif %}>Todas, com concluídas</option>
+      </select>
+    </label>
+{% endblock %}

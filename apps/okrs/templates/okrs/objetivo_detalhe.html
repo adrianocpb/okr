@@ -5,7 +5,7 @@
 
 {% block conteudo %}
   <nav class="trilha" aria-label="Trilha">
-    <a href="{% url 'okrs:objetivo_lista' %}">Objetivos</a> ›
+    <a href="{% url 'okrs:objetivo_lista' %}" data-com-filtros>Objetivos</a> ›
     <a href="{% url 'okrs:objetivo_lista' %}?empresa={{ objetivo.empresa.pk }}">{{ objetivo.empresa.sigla }}</a> ›
     <a href="{% url 'okrs:objetivo_lista' %}?empresa={{ objetivo.empresa.pk }}&amp;ciclo={{ objetivo.ciclo.pk }}">{{ objetivo.ciclo.rotulo }}</a>
   </nav>
@@ -30,6 +30,10 @@
   {% endif %}
   {% if objetivo.owner.desativado or objetivo.sponsor.desativado %}
     <p class="aviso aviso--alerta">Há responsável desativado neste objetivo. Considere atribuir outro usuário.</p>
+  {% endif %}
+
+  {% if sem_kr_ativo %}
+    <p class="aviso aviso--alerta">Este objetivo está ativo, mas não tem nenhum KR em andamento.</p>
   {% endif %}
 
   <section class="cartao">
@@ -63,7 +67,7 @@
           {% for kr in krs %}
             <tr>
               <td><a href="{% url 'okrs:kr_detalhe' kr.pk %}"><strong>{{ kr.titulo }}</strong></a></td>
-              <td>{{ kr.responsavel.nome }}</td>
+              <td>{{ kr.responsavel.nome }}{% if kr.responsavel.desativado %} <span class="selo selo--alerta">desativado</span>{% endif %}</td>
               <td>{{ kr|resumo_medicao }}</td>
               <td>{% include "okrs/_progresso.html" with situacao=kr.situacao %}</td>
               <td>

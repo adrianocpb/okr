@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from django.db.models import Case, F, IntegerField, Q, QuerySet, Value, When
+from django.db.models import Case, F, IntegerField, Max, Q, QuerySet, Value, When
 from django.utils import timezone
 
 from apps.cadastros.models import Ciclo, Empresa
@@ -11,8 +11,6 @@ from apps.core.acesso import EscopoAcesso
 from apps.core.erros import AcessoNegado
 from apps.core.texto import chave_busca
 from apps.okrs.models import Iniciativa, Objetivo, ResultadoChave, VinculoObjetivo
-
-STATUS_FILTRO = {"": "Todos", **dict(Objetivo.Status.choices)}
 
 
 def _objetivos_visiveis(escopo: EscopoAcesso) -> QuerySet:
@@ -26,6 +24,8 @@ def listar_objetivos(
     *,
     empresa_id: int | None = None,
     ciclo_id: int | None = None,
+    em_andamento_em: date | None = None,
+    owner_id: int | None = None,
     status: str = "",
     busca: str = "",
 ) -> QuerySet:
@@ -34,6 +34,12 @@ def listar_objetivos(
         objetivos = objetivos.filter(empresa_id=empresa_id)
     if ciclo_id:
         objetivos = objetivos.filter(ciclo_id=ciclo_id)
+    if em_andamento_em:
+        objetivos = objetivos.filter(
+            ciclo__data_inicio__lte=em_andamento_em, ciclo__data_fim__gte=em_andamento_em
+        )
+    if owner_id:
+        objetivos = objetivos.filter(owner_id=owner_id)
     if status in Objetivo.Status.values:
         objetivos = objetivos.filter(status=status)
     if busca.strip():
@@ -169,8 +175,8 @@ def situacao_do_kr(kr: ResultadoChave):
     return situacao(kr)
 
 
-def krs_para_checkin(
-    escopo: EscopoAcesso,
+def _recorte_para_atualizar(
+    itens: QuerySet,
     hoje: date,
     *,
     ids=None,
@@ -178,46 +184,61 @@ def krs_para_checkin(
     owner_id: int | None = None,
     responsavel_id: int | None = None,
     ciclo_id: int | None = None,
+    ciclos_futuros: bool = False,
 ) -> QuerySet:
-    """KRs que podem receber check-in: KR e objetivo ativos, em ciclo aberto que já
-    começou. Sem `ciclo_id` nem `ids`, só os ciclos em andamento hoje."""
-    krs = (
-        _krs_visiveis(escopo)
-        .select_related("objetivo__owner")
-        .filter(
-            status=ResultadoChave.Status.ATIVO,
-            objetivo__status=Objetivo.Status.ATIVO,
-            objetivo__ciclo__fechado_em__isnull=True,
-            objetivo__ciclo__arquivado_em__isnull=True,
-            objetivo__ciclo__data_inicio__lte=hoje,
-        )
+    """KRs ou iniciativas da tela Atualizar: objetivo ativo, em ciclo aberto.
+
+    Sem `ciclo_id` nem `ids`, só os ciclos em andamento hoje (ou, com `ciclos_futuros`,
+    só os que ainda vão começar). Um ciclo escolhido vale sempre, mesmo antes do início.
+    """
+    itens = itens.select_related("objetivo__owner").filter(
+        objetivo__status=Objetivo.Status.ATIVO,
+        objetivo__ciclo__fechado_em__isnull=True,
+        objetivo__ciclo__arquivado_em__isnull=True,
     )
     if ids is not None:
-        krs = krs.filter(pk__in=ids)
+        itens = itens.filter(pk__in=ids)
     elif ciclo_id:
-        krs = krs.filter(objetivo__ciclo_id=ciclo_id)
+        itens = itens.filter(objetivo__ciclo_id=ciclo_id)
+    elif ciclos_futuros:
+        itens = itens.filter(objetivo__ciclo__data_inicio__gt=hoje)
     else:
-        krs = krs.filter(objetivo__ciclo__data_fim__gte=hoje)
+        itens = itens.filter(
+            objetivo__ciclo__data_inicio__lte=hoje, objetivo__ciclo__data_fim__gte=hoje
+        )
     if empresa_id:
-        krs = krs.filter(objetivo__empresa_id=empresa_id)
+        itens = itens.filter(objetivo__empresa_id=empresa_id)
     if owner_id:
-        krs = krs.filter(objetivo__owner_id=owner_id)
+        itens = itens.filter(objetivo__owner_id=owner_id)
     if responsavel_id:
-        krs = krs.filter(responsavel_id=responsavel_id)
-    return krs.order_by("objetivo__empresa__sigla", "objetivo__chave_titulo", "objetivo_id", "id")
+        itens = itens.filter(responsavel_id=responsavel_id)
+    return itens
 
 
-def owners_e_responsaveis(escopo: EscopoAcesso, empresa_id: int | None = None) -> dict:
-    """Usuários que são Owner de objetivos ou responsáveis por KRs, para os filtros."""
+ORDEM_POR_OBJETIVO = ("objetivo__empresa__sigla", "objetivo__chave_titulo", "objetivo_id")
+
+
+def krs_para_checkin(escopo: EscopoAcesso, hoje: date, **recorte) -> QuerySet:
+    """KRs ativos que podem receber check-in (ver `_recorte_para_atualizar`)."""
+    krs = _krs_visiveis(escopo).filter(status=ResultadoChave.Status.ATIVO)
+    return _recorte_para_atualizar(krs, hoje, **recorte).order_by(*ORDEM_POR_OBJETIVO, "id")
+
+
+def owners_e_responsaveis(
+    escopo: EscopoAcesso, empresa_id: int | None = None, *, de_iniciativas: bool = False
+) -> dict:
+    """Usuários que são Owner de objetivos ou responsáveis por KRs (ou, com
+    `de_iniciativas`, por iniciativas), para os filtros."""
     objetivos = _objetivos_visiveis(escopo)
     if empresa_id:
         objetivos = objetivos.filter(empresa_id=empresa_id)
     ids = objetivos.values("pk")
+    vinculo = "iniciativas_como_responsavel" if de_iniciativas else "krs_como_responsavel"
     return {
         "owners": Usuario.objects.filter(objetivos_como_owner__in=ids)
         .distinct()
         .order_by("chave_nome", "id"),
-        "responsaveis": Usuario.objects.filter(krs_como_responsavel__objetivo__in=ids)
+        "responsaveis": Usuario.objects.filter(**{f"{vinculo}__objetivo__in": ids})
         .distinct()
         .order_by("chave_nome", "id"),
     }
@@ -278,6 +299,27 @@ def iniciativas_do_kr(kr: ResultadoChave, hoje: date | None = None) -> list[Inic
         .order_by(*ORDEM_INICIATIVAS)
     )
     return _marcar_atraso(iniciativas, hoje)
+
+
+def iniciativas_para_atualizar(
+    escopo: EscopoAcesso, hoje: date, *, situacao: str = "", **recorte
+) -> QuerySet:
+    """Iniciativas não canceladas que podem ser atualizadas (ver `_recorte_para_atualizar`).
+
+    `situacao`: "" (abertas), "atrasadas" ou "todas" (com as concluídas). Com `ids`, a
+    situação não filtra. Traz `ultima_atualizacao` (data de referência mais recente).
+    """
+    iniciativas = _iniciativas_visiveis(escopo).exclude(status=Iniciativa.Status.CANCELADA)
+    if recorte.get("ids") is None and situacao != "todas":
+        iniciativas = iniciativas.exclude(status__in=Iniciativa.STATUS_ENCERRADOS)
+        if situacao == "atrasadas":
+            iniciativas = iniciativas.filter(prazo__lt=hoje)
+    return (
+        _recorte_para_atualizar(iniciativas, hoje, **recorte)
+        .annotate(ultima_atualizacao=Max("atualizacoes__data_referencia"))
+        .prefetch_related("krs")
+        .order_by(*ORDEM_POR_OBJETIVO, *ORDEM_INICIATIVAS)
+    )
 
 
 # ------------------------------------------------- comparação entre períodos

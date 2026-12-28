@@ -6,4 +6,5 @@ app_name = "painel"
 
 urlpatterns = [
     path("", views.painel, name="painel"),
+    path("krs/", views.kr_lista, name="kr_lista"),
 ]

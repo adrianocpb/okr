@@ -1,61 +1,83 @@
+from dataclasses import replace
+
 from django.shortcuts import render
 from django.utils import timezone
 
-from apps.cadastros import selectors as cadastros
+from apps.acompanhamento.selectors import detalhar_situacoes
 from apps.core.acesso import escopo_da_requisicao
-from apps.core.views_apoio import filtros, inteiro, pagina
-from apps.okrs.models import Objetivo
+from apps.core.views_apoio import pagina
+from apps.okrs.filtros import ler as ler_filtros
 from apps.painel import selectors
 
-LIMITE_ALERTAS = 30
-TODOS_OS_CICLOS = "todos"
+OBJETIVOS_NO_PAINEL = 5
+ACOES_VISIVEIS = 5
+LIMITE_ACOES = 30
 
 
 def painel(request):
     escopo = escopo_da_requisicao(request)
     hoje = timezone.localdate()
-    valores, filtros_qs = filtros(request, "empresa", "ciclo", "status", "situacao")
-
-    # Padrões: objetivos ativos dos ciclos em andamento hoje.
-    status = valores["status"] if "status" in request.GET else Objetivo.Status.ATIVO
-    if status not in Objetivo.Status.values:
-        status = ""
-    # Ciclo: um ciclo escolhido, "todos" (sem recorte de datas) ou, por padrão,
-    # os ciclos em andamento hoje (anual, trimestre e bimestre que incluem hoje).
-    ciclo_id = inteiro(valores["ciclo"])
-    todos_os_ciclos = valores["ciclo"] == TODOS_OS_CICLOS
-    periodo_padrao = not ciclo_id and not todos_os_ciclos
-    data_de = data_ate = hoje if periodo_padrao else None
-
-    filtro = selectors.Filtros(
-        empresa_id=inteiro(valores["empresa"]),
-        ciclo_id=ciclo_id,
-        data_de=data_de,
-        data_ate=data_ate,
-        status_objetivo=status,
-        situacao_kr=valores["situacao"] if valores["situacao"] in selectors.SITUACOES_KR else "",
+    filtros, contexto = ler_filtros(request, escopo)
+    resultado = selectors.montar_painel(escopo, filtros, hoje)
+    contexto.update(
+        painel=resultado,
+        situacoes=[
+            (codigo, rotulo, quantidade, filtros.qs(situacao=codigo))
+            for codigo, rotulo, quantidade in resultado.distribuicao.itens
+        ],
+        # Com uma só empresa, a comparação repetiria o total.
+        linhas_empresa=[
+            (linha, replace(filtros, empresa_id=linha.empresa.pk).qs())
+            for linha in resultado.empresas
+            if len(resultado.empresas) > 1
+        ],
+        cartoes=resultado.cartoes[:OBJETIVOS_NO_PAINEL],
+        acoes=resultado.acoes[:ACOES_VISIVEIS],
+        mais_acoes=resultado.acoes[ACOES_VISIVEIS:LIMITE_ACOES],
+        acoes_ocultas=max(len(resultado.acoes) - LIMITE_ACOES, 0),
     )
-    resultado = selectors.montar_painel(escopo, filtro, hoje)
-    pagina_atual = pagina(request, resultado.cartoes)
-    selectors.detalhar_cartoes(pagina_atual.object_list, hoje)
-    return render(
-        request,
-        "painel/painel.html",
-        {
-            "painel": resultado,
-            "pagina": pagina_atual,
-            "alertas": resultado.alertas[:LIMITE_ALERTAS],
-            "alertas_ocultos": max(len(resultado.alertas) - LIMITE_ALERTAS, 0),
-            "filtro": filtro,
-            "periodo_padrao": periodo_padrao,
-            "hoje": hoje,
-            "empresas": cadastros.listar_empresas(escopo, situacao="todas"),
-            "grupos_ciclo": cadastros.opcoes_de_ciclo(escopo, empresa_id=filtro.empresa_id),
-            "ciclo_id": ciclo_id,
-            "todos_os_ciclos": todos_os_ciclos,
-            "status_opcoes": Objetivo.Status.choices,
-            "situacoes": selectors.SITUACOES_KR,
-            "filtrado": any(valores.values()),
-            "filtros_qs": filtros_qs,
-        },
+    return render(request, "painel/painel.html", contexto)
+
+
+def kr_lista(request):
+    """KRs dos objetivos filtrados. Só consulta: a atualização fica em Atualizar KRs."""
+    escopo = escopo_da_requisicao(request)
+    hoje = timezone.localdate()
+    filtros, contexto = ler_filtros(request, escopo)
+    situacao = request.GET.get("situacao", "")
+    if situacao not in selectors.SITUACOES_KR:
+        situacao = ""
+    atrasados = "1" if request.GET.get("atrasados") == "1" else ""
+
+    todos = selectors.krs_dos_objetivos(list(filtros.objetivos(escopo, hoje)), hoje)
+    contagens = selectors.contar(todos).contagens
+    krs = [
+        kr
+        for kr in todos
+        if (not situacao or kr.categoria == situacao) and (not atrasados or kr.situacao.atrasado)
+    ]
+    pagina_atual = pagina(request, selectors.ordenar_krs(krs))
+    detalhar_situacoes(pagina_atual.object_list, hoje)
+    contexto.update(
+        pagina=pagina_atual,
+        # Cada situação liga e desliga o próprio filtro.
+        situacoes=[
+            (
+                codigo,
+                rotulo,
+                contagens.get(codigo, 0),
+                codigo == situacao,
+                filtros.qs(situacao="" if codigo == situacao else codigo, atrasados=atrasados),
+            )
+            for codigo, rotulo in selectors.SITUACOES_KR.items()
+            if contagens.get(codigo) or codigo == situacao
+        ],
+        situacao_atual=situacao,
+        atrasados=atrasados,
+        total_atrasados=sum(kr.situacao.atrasado for kr in todos),
+        qs_atrasados=filtros.qs(situacao=situacao, atrasados="" if atrasados else "1"),
+        qs_compartilhado=filtros.qs(),
+        filtros_qs=filtros.qs(situacao=situacao, atrasados=atrasados),
+        filtrado=contexto["filtrado"] or bool(situacao or atrasados),
     )
+    return render(request, "painel/kr_lista.html", contexto)

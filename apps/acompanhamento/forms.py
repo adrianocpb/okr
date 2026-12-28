@@ -169,7 +169,7 @@ class AtualizacaoIniciativaForm(forms.Form):
 
 
 class DadosDoLoteForm(forms.Form):
-    """Dados comuns a todos os check-ins da tela "Atualizar KRs"."""
+    """Dados comuns a todas as linhas da tela Atualizar."""
 
     data_referencia = forms.DateField(
         label="Data de referência",
@@ -179,14 +179,14 @@ class DadosDoLoteForm(forms.Form):
         label="Confirmo o registro de check-ins após o fim do ciclo", required=False
     )
 
-    def __init__(self, *args, com_ciclo_terminado: bool, **kwargs):
+    def __init__(self, *args, com_ciclo_terminado: bool = False, **kwargs):
         super().__init__(*args, **kwargs)
         if not com_ciclo_terminado:
             del self.fields["confirmar_ciclo_encerrado"]
 
 
 class LinhaCheckInForm(forms.Form):
-    """Uma linha (um KR) da tela "Atualizar KRs". Espera `kr.situacao` preenchida.
+    """Uma linha (um KR) da tela Atualizar. Espera `kr.situacao` preenchida.
 
     Linha em branco é ignorada. Numa linha preenchida, o que ficar em branco repete o
     último check-in (valor e status), para confirmar que nada mudou sem redigitar.
@@ -241,6 +241,10 @@ class LinhaCheckInForm(forms.Form):
             self.fields[nome].label = rotulo
             if nome != "marcos":
                 self.fields[nome].widget.attrs["aria-label"] = f"{rotulo} — {kr.titulo}"
+
+    @property
+    def item(self):
+        return self.kr
 
     @property
     def objetivo(self):
@@ -300,6 +304,66 @@ class LinhaCheckInForm(forms.Form):
         else:
             dados["valor"] = medida if medida is not None else self.vigente.valor
         return dados
+
+
+class LinhaIniciativaForm(forms.Form):
+    """Uma linha (uma iniciativa) da tela Atualizar. Espera `ultima_atualizacao`.
+
+    Linha em branco é ignorada; só com comentário, o status atual se repete. Cancelar
+    fica de fora: é decisão tomada na página da iniciativa.
+    """
+
+    status = forms.ChoiceField(label="Novo status", required=False)
+    comentario = forms.CharField(
+        label="Comentário",
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "O que avançou ou travou (opcional)"}),
+    )
+
+    def __init__(self, *args, iniciativa: Iniciativa, **kwargs):
+        self.iniciativa = iniciativa
+        kwargs.setdefault("prefix", f"iniciativa-{iniciativa.pk}")
+        super().__init__(*args, **kwargs)
+        self.fields["status"].choices = [
+            ("", "Sem mudança"),
+            *(
+                opcao
+                for opcao in Iniciativa.Status.choices
+                if opcao[0] != Iniciativa.Status.CANCELADA
+            ),
+        ]
+        for campo in self.fields.values():
+            campo.widget.attrs["aria-label"] = f"{campo.label} — {iniciativa.titulo}"
+
+    @property
+    def item(self):
+        return self.iniciativa
+
+    @property
+    def objetivo(self):
+        return self.iniciativa.objetivo
+
+    @property
+    def preenchida(self) -> bool:
+        return bool(self.cleaned_data.get("status") or self.cleaned_data.get("comentario"))
+
+    def validar_data(self, data_referencia: date) -> None:
+        """Repetir o status atual numa data anterior a ele inventaria um histórico."""
+        ultima = self.iniciativa.ultima_atualizacao
+        if ultima and data_referencia < ultima and not self.cleaned_data.get("status"):
+            self.add_error(
+                "status",
+                f"A última atualização é de {ultima:%d/%m/%Y}. "
+                "Para uma data anterior, informe o status.",
+            )
+
+    def dados(self) -> dict:
+        return {
+            "status": self.cleaned_data.get("status") or self.iniciativa.status,
+            "comentario": self.cleaned_data.get("comentario"),
+            # Em nome do responsável; quem está logado aparece como "registrado por".
+            "autor_informado": self.iniciativa.responsavel,
+        }
 
 
 class EncerramentoForm(forms.Form):

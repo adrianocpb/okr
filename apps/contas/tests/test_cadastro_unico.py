@@ -1,5 +1,7 @@
 """Cadastro único de usuários: dados, empresas, perfil e o que cada um vê."""
 
+import re
+
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
@@ -23,7 +25,8 @@ Acao = RegistroAlteracao.Acao
 
 
 def html(resposta):
-    return resposta.content.decode()
+    """Conteúdo sem o token do formulário, que é aleatório e pode conter qualquer sigla."""
+    return re.sub(r'name="csrfmiddlewaretoken" value="[^"]*"', "", resposta.content.decode())
 
 
 def siglas(usuario):

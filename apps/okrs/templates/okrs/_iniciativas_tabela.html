@@ -7,7 +7,7 @@
         <tr>
           <td><a href="{% url 'okrs:iniciativa_detalhe' iniciativa.pk %}">{{ iniciativa.titulo }}</a></td>
           <td data-ordem="{{ iniciativa.prioridade|unlocalize }}">{% include "okrs/_prioridade.html" %}</td>
-          <td>{{ iniciativa.responsavel.nome }}</td>
+          <td>{{ iniciativa.responsavel.nome }}{% if iniciativa.responsavel.desativado %} <span class="selo selo--alerta">desativado</span>{% endif %}</td>
           <td data-ordem="{{ iniciativa.data_inicio|date:'Y-m-d' }}">{{ iniciativa.data_inicio|date:"d/m/Y"|default:"—" }}</td>
           <td data-ordem="{{ iniciativa.prazo|date:'Y-m-d' }}">{{ iniciativa.prazo|date:"d/m/Y"|default:"—" }}</td>
           <td>{% for kr in iniciativa.krs.all %}{{ kr.titulo }}{% if not forloop.last %}; {% endif %}{% empty %}<span class="texto-suave">Objetivo</span>{% endfor %}</td>

@@ -17,7 +17,7 @@ from apps.okrs.models import Iniciativa, Objetivo, ResultadoChave, problema_do_r
 Tipo = ResultadoChave.TipoMedicao
 
 
-def _validar(kr: ResultadoChave, dados: dict, hoje: date) -> None:
+def _validar(kr: ResultadoChave, dados: dict, hoje: date, *, retificacao: bool = False) -> None:
     objetivo, ciclo = kr.objetivo, kr.objetivo.ciclo
     ciclo.exigir_aberto()
     if kr.status == ResultadoChave.Status.CANCELADO:
@@ -33,7 +33,8 @@ def _validar(kr: ResultadoChave, dados: dict, hoje: date) -> None:
         erros["data_referencia"] = "Informe a data de referência."
     elif data_referencia > hoje:
         erros["data_referencia"] = "A data de referência não pode ser futura."
-    elif data_referencia < ciclo.data_inicio:
+    elif data_referencia < ciclo.data_inicio <= hoje and not retificacao:
+        # Antes de o ciclo começar, o check-in antecipado é aceito.
         erros["data_referencia"] = (
             f"A data de referência é anterior ao início do ciclo ({ciclo.periodo})."
         )
@@ -121,7 +122,7 @@ def registrar_checkin(
 
 
 class ErrosDoLote(Exception):
-    """Erros por KR (id → mensagens) de um lote de check-ins; nada foi gravado."""
+    """Erros por item (id → mensagens) de um lote; nada foi gravado."""
 
     def __init__(self, erros: dict[int, list[str]]):
         super().__init__(erros)
@@ -129,24 +130,34 @@ class ErrosDoLote(Exception):
 
 
 @transaction.atomic
-def registrar_checkins_em_lote(
-    linhas: dict[int, dict], *, ator: Ator, escopo: EscopoAcesso, hoje: date | None = None
-) -> list[CheckIn]:
-    """Registra um check-in por KR (id → dados). Tudo ou nada: se algum for recusado,
-    nenhum é gravado e todos os erros voltam de uma vez."""
+def _em_lote(linhas: dict[int, dict], registrar) -> list:
+    """Chama `registrar(id, dados)` para cada linha. Tudo ou nada: se alguma for
+    recusada, nenhuma é gravada e todos os erros voltam de uma vez."""
     criados, erros = [], {}
-    for kr_id, dados in linhas.items():
+    for pk, dados in linhas.items():
         try:
-            criados.append(
-                registrar_checkin(kr_id=kr_id, dados=dados, ator=ator, escopo=escopo, hoje=hoje)
-            )
+            criados.append(registrar(pk, dados))
         except ValidationError as erro:
-            erros[kr_id] = erro.messages
+            erros[pk] = erro.messages
         except ErroDeNegocio as erro:
-            erros[kr_id] = [erro.mensagem]
+            erros[pk] = [erro.mensagem]
     if erros:
         raise ErrosDoLote(erros)
     return criados
+
+
+def registrar_checkins_em_lote(linhas: dict[int, dict], **contexto) -> list[CheckIn]:
+    """Um check-in por KR (id → dados). `contexto`: ator, escopo e hoje."""
+    return _em_lote(linhas, lambda pk, dados: registrar_checkin(kr_id=pk, dados=dados, **contexto))
+
+
+def registrar_atualizacoes_em_lote(
+    linhas: dict[int, dict], **contexto
+) -> list[AtualizacaoIniciativa]:
+    """Uma atualização por iniciativa (id → dados). `contexto`: ator, escopo e hoje."""
+    return _em_lote(
+        linhas, lambda pk, dados: registrar_atualizacao(iniciativa_id=pk, dados=dados, **contexto)
+    )
 
 
 def retificar_checkin(
@@ -164,7 +175,7 @@ def retificar_checkin(
     dados["data_referencia"] = original.data_referencia
     if not (dados.get("justificativa_retificacao") or "").strip():
         raise ValidationError({"justificativa_retificacao": "Informe o motivo da retificação."})
-    _validar(kr, dados, hoje or timezone.localdate())
+    _validar(kr, dados, hoje or timezone.localdate(), retificacao=True)
     return _gravar(kr, dados, ator, retifica=original)
 
 

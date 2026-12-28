@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% load l10n static %}
+{# Tela Atualizar: base das abas KRs e Iniciativas. Espera `aba` ("krs" ou "iniciativas"). #}
+
+{% block titulo %}Atualizar {% if aba == "krs" %}KRs{% else %}iniciativas{% endif %}{% endblock %}
+
+{% block conteudo %}
+  {% url 'acompanhamento:atualizar_krs' as url_krs %}
+  {% url 'acompanhamento:atualizar_iniciativas' as url_iniciativas %}
+  <h1>Atualizar KRs e iniciativas</h1>
+  <nav class="abas" aria-label="O que atualizar">
+    <a href="{{ url_krs }}{% if abas_qs %}?{{ abas_qs }}{% endif %}"{% if aba == "krs" %} aria-current="page"{% endif %}>KRs</a>
+    <a href="{{ url_iniciativas }}{% if abas_qs %}?{{ abas_qs }}{% endif %}"{% if aba == "iniciativas" %} aria-current="page"{% endif %}>Iniciativas</a>
+  </nav>
+  <p class="introducao">{% block introducao %}{% endblock %}</p>
+
+  <form method="get" action="{{ request.path }}" class="filtros" role="search" aria-label="Filtrar {% if aba == "krs" %}KRs{% else %}iniciativas{% endif %}">
+    <label>Empresa
+      <select name="empresa">
+        <option value="">Todas</option>
+        {% for empresa in empresas %}<option value="{{ empresa.pk|unlocalize }}"{% if empresa.pk == empresa_id %} selected{% endif %}>{{ empresa.sigla }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Owner do objetivo
+      <select name="owner">
+        <option value="">Todos</option>
+        {% for pessoa in owners %}<option value="{{ pessoa.pk|unlocalize }}"{% if pessoa.pk == owner_id %} selected{% endif %}>{{ pessoa.nome }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Responsável {% if aba == "krs" %}pelo KR{% else %}pela iniciativa{% endif %}
+      <select name="responsavel">
+        <option value="">Todos</option>
+        {% for pessoa in responsaveis %}<option value="{{ pessoa.pk|unlocalize }}"{% if pessoa.pk == responsavel_id %} selected{% endif %}>{{ pessoa.nome }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Ciclo
+      <select name="ciclo">
+        <option value="">Em andamento hoje</option>
+        {% include "_opcoes_ciclo.html" %}
+      </select>
+    </label>
+    {% block filtro_proprio %}{% endblock %}
+    <button type="submit" class="botao botao--primario">{% include "_icone.html" with nome="filtro" %}Filtrar</button>
+    {% if filtrado %}<a class="botao botao--fantasma" href="{{ request.path }}">Limpar filtros</a>{% endif %}
+  </form>
+
+  {% if linhas %}
+    {% if antes_do_inicio %}<p class="aviso aviso--neutro">Este ciclo ainda não começou. Você já pode registrar {% if aba == "krs" %}check-ins{% else %}atualizações{% endif %}, com data de hoje ou anterior.</p>{% endif %}
+    <form method="post" novalidate data-lote data-um="{% if aba == "krs" %}KR preenchido{% else %}iniciativa preenchida{% endif %}" data-varios="{% if aba == "krs" %}KRs preenchidos{% else %}iniciativas preenchidas{% endif %}">
+      {% csrf_token %}
+      {% regroup linhas by objetivo as grupos %}
+      {% for grupo in grupos %}
+        <section class="cartao lote__objetivo" aria-labelledby="objetivo-{{ grupo.grouper.pk }}">
+          <h2 id="objetivo-{{ grupo.grouper.pk }}"><a href="{% url 'okrs:objetivo_detalhe' grupo.grouper.pk %}">{{ grupo.grouper.titulo }}</a></h2>
+          <p class="texto-suave"><span class="selo selo--neutro">{{ grupo.grouper.empresa.sigla }} · {{ grupo.grouper.ciclo.rotulo }}</span> Owner: {{ grupo.grouper.owner.nome }}</p>
+          <div class="tabela-rolagem">
+            <table class="tabela tabela--compacta tabela--lote tabela--lote-{{ aba }}">
+              {% if aba == "krs" %}{% include "acompanhamento/_linhas_krs.html" with linhas=grupo.list %}{% else %}{% include "acompanhamento/_linhas_iniciativas.html" with linhas=grupo.list %}{% endif %}
+            </table>
+          </div>
+        </section>
+      {% endfor %}
+
+      <div class="lote__barra">
+        <label>{{ geral.data_referencia.label }} {{ geral.data_referencia }}</label>
+        {{ geral.data_referencia.errors }}
+        {% if geral.confirmar_ciclo_encerrado %}<label class="lote__confirmacao">{{ geral.confirmar_ciclo_encerrado }} {{ geral.confirmar_ciclo_encerrado.label }}</label>{% endif %}
+        <span class="texto-suave" data-lote-contagem aria-live="polite"></span>
+        <button type="submit" class="botao botao--primario">Salvar {% if aba == "krs" %}check-ins{% else %}iniciativas{% endif %}</button>
+      </div>
+    </form>
+    {% if pagina %}{% include "core/_paginacao.html" %}{% endif %}
+  {% elif proximo_ciclo %}
+    <p class="vazio">{% if aba == "krs" %}Nenhum KR{% else %}Nenhuma iniciativa{% endif %} em ciclo em andamento hoje. O próximo é <strong>{{ proximo_ciclo }}</strong>, que começa em {{ proximo_ciclo.data_inicio|date:"d/m/Y" }}. <a href="?empresa={{ proximo_ciclo.empresa_id|unlocalize }}&amp;ciclo={{ proximo_ciclo.pk|unlocalize }}">Ver {% if aba == "krs" %}os KRs{% else %}as iniciativas{% endif %} desse ciclo</a>.</p>
+  {% elif ciclo_vazio %}
+    <p class="vazio">O ciclo <strong>{{ ciclo_vazio }}</strong> {% if ciclo_vazio.fechado_em %}já foi encerrado e não aceita atualizações{% elif aba == "krs" %}não tem KRs ativos{% else %}não tem iniciativas em aberto{% endif %}. <a href="{% url 'okrs:objetivo_lista' %}?empresa={{ ciclo_vazio.empresa_id|unlocalize }}&amp;ciclo={{ ciclo_vazio.pk|unlocalize }}">Ver os objetivos do ciclo</a>.</p>
+  {% else %}
+    <p class="vazio">{% if aba == "krs" %}Nenhum KR ativo{% else %}Nenhuma iniciativa{% endif %} {% if filtrado %}com esses filtros{% else %}nos ciclos em andamento hoje{% endif %}.</p>
+  {% endif %}
+  <script src="{% static 'js/atualizar_lote.js' %}" defer></script>
+{% endblock %}

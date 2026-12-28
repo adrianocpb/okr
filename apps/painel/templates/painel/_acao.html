@@ -1,0 +1,9 @@
+{# Item de "Agir agora". Espera `acao` (selectors.Acao). #}
+<li class="acao">
+  <div class="acao__texto">
+    <a href="{% if acao.eh_kr %}{% url 'okrs:kr_detalhe' acao.objeto.pk %}{% else %}{% url 'okrs:iniciativa_detalhe' acao.objeto.pk %}{% endif %}">{{ acao.objeto.titulo }}</a>
+    <span class="linha__meta">{{ acao.objeto.objetivo.empresa.sigla }} · {{ acao.objeto.responsavel.nome }}</span>
+    <span class="acao__motivos">{% for gravidade, texto in acao.motivos %}<span class="selo selo--{% if gravidade == 'alta' %}erro{% else %}alerta{% endif %}">{{ texto }}</span>{% endfor %}</span>
+  </div>
+  <a class="botao botao--pequeno" href="{% if acao.eh_kr %}{% url 'acompanhamento:checkin_novo' acao.objeto.pk %}{% else %}{% url 'acompanhamento:atualizacao_nova' acao.objeto.pk %}{% endif %}" aria-label="Atualizar {{ acao.objeto.titulo }}">Atualizar</a>
+</li>
