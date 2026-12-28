@@ -1,0 +1,23 @@
+{% load l10n %}{# Iniciativas de um objetivo na tela Atualizar. Espera `linhas` (LinhaIniciativaForm). #}
+<thead><tr><th scope="col">Iniciativa</th><th scope="col">Hoje</th><th scope="col">Novo status</th><th scope="col">Comentário</th></tr></thead>
+<tbody>
+  {% for linha in linhas %}
+    {% with iniciativa=linha.iniciativa %}
+      <tr{% if linha.errors %} class="lote__linha--erro"{% endif %} data-linha>
+        <td>
+          <input type="hidden" name="iniciativa" value="{{ iniciativa.pk|unlocalize }}">
+          <a href="{% url 'okrs:iniciativa_detalhe' iniciativa.pk %}"><strong>{{ iniciativa.titulo }}</strong></a>
+          <div class="texto-suave">{{ iniciativa.responsavel.nome }} · Prioridade {{ iniciativa.get_prioridade_display|lower }}{% if iniciativa.prazo %} · Prazo {{ iniciativa.prazo|date:"d/m/Y" }}{% endif %}</div>
+          {% if iniciativa.krs.all %}<div class="texto-suave">KRs: {% for kr in iniciativa.krs.all %}{{ kr.titulo }}{% if not forloop.last %}; {% endif %}{% endfor %}</div>{% endif %}
+          {{ linha.non_field_errors }}
+        </td>
+        <td>
+          {% include "okrs/_iniciativa_status.html" %}
+          <div class="texto-suave">{% if iniciativa.ultima_atualizacao %}em {{ iniciativa.ultima_atualizacao|date:"d/m/Y" }}{% else %}Sem atualização{% endif %}</div>
+        </td>
+        <td>{{ linha.status }}{{ linha.status.errors }}</td>
+        <td>{{ linha.comentario }}{{ linha.comentario.errors }}</td>
+      </tr>
+    {% endwith %}
+  {% endfor %}
+</tbody>

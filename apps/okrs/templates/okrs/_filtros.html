@@ -1,0 +1,40 @@
+{% load l10n %}{% comment %} Filtros comuns ao Painel, a Objetivos e a KRs (contexto de `okrs/filtros.py`).
+   js/filtros.js aplica a escolha na hora e guarda o recorte para o menu e as telas de detalhe.
+   Opcionais: com_busca + busca; situacao_atual e atrasados (KRs), mantidos ao trocar um filtro.
+{% endcomment %}
+<form method="get" class="filtros" role="search" aria-label="Filtros" data-filtros="{% if filtrado %}{{ filtros_qs }}{% endif %}">
+  {% if com_busca %}<label>Buscar
+    <input type="search" name="busca" value="{{ busca }}" placeholder="Título">
+  </label>{% endif %}
+  <label>Empresa
+    <select name="empresa">
+      <option value="">Todas</option>
+      {% for empresa in empresas %}<option value="{{ empresa.pk|unlocalize }}"{% if empresa.pk == filtros.empresa_id %} selected{% endif %}>{{ empresa.sigla }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Ciclo
+    <select name="ciclo">
+      <option value="hoje"{% if filtros.ciclo == "hoje" %} selected{% endif %}>Em andamento hoje</option>
+      <option value="todos"{% if filtros.ciclo == "todos" %} selected{% endif %}>Todos os ciclos</option>
+      {% include "_opcoes_ciclo.html" %}
+    </select>
+  </label>
+  <label>Owner
+    <select name="owner">
+      <option value="">Todos</option>
+      {% for owner in owners %}<option value="{{ owner.pk|unlocalize }}"{% if owner.pk == filtros.owner_id %} selected{% endif %}>{{ owner.nome }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Status do objetivo
+    <select name="status">
+      <option value="todos"{% if filtros.status == "todos" %} selected{% endif %}>Todos</option>
+      {% for valor, rotulo in status_opcoes %}<option value="{{ valor }}"{% if valor == filtros.status %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+    </select>
+  </label>
+  {% if situacao_atual %}<input type="hidden" name="situacao" value="{{ situacao_atual }}">{% endif %}
+  {% if atrasados %}<input type="hidden" name="atrasados" value="1">{% endif %}
+  <div class="filtros__acoes">
+    <button type="submit" class="botao botao--primario"{% if not com_busca %} data-sem-js{% endif %}>{% include "_icone.html" with nome="filtro" %}Filtrar</button>
+    {% if filtrado %}<a class="botao botao--fantasma" href="{{ request.path }}">Limpar filtros</a>{% endif %}
+  </div>
+</form>

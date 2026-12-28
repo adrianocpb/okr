@@ -5,7 +5,8 @@
 
 {% block conteudo %}
   <nav class="trilha" aria-label="Trilha">
-    <a href="{% url 'okrs:objetivo_lista' %}">Objetivos</a> ›
+    <a href="{% url 'painel:kr_lista' %}" data-com-filtros>KRs</a> ›
+    <a href="{% url 'okrs:objetivo_lista' %}" data-com-filtros>Objetivos</a> ›
     <a href="{% url 'okrs:objetivo_detalhe' objetivo.pk %}">{{ objetivo.titulo|truncatechars:60 }}</a>
   </nav>
 

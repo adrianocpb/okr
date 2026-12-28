@@ -2,8 +2,8 @@
 
 Sem bibliotecas de JavaScript: funciona sem internet e é testável. Cada ponto é um
 check-in vigente (retificados ficam de fora, substituídos pela retificação). O eixo
-horizontal cobre o período do ciclo; as linhas de referência mostram a linha de base
-e a meta (numérico) ou os limites (manutenção) atuais do KR.
+horizontal cobre o período do ciclo (e check-ins antecipados); as linhas de referência
+mostram a linha de base e a meta (numérico) ou os limites (manutenção) atuais do KR.
 """
 
 from dataclasses import dataclass, field
@@ -121,7 +121,9 @@ def serie_do_kr(kr: ResultadoChave, checkins=None) -> Serie:
             referencias.append(ref("Máximo", kr.limite_superior))
     else:
         referencias = [Referencia("Conclusão: 100%", Decimal(100))]
-    return Serie(kr, pontos, referencias, eixo_percentual, ciclo.data_inicio, ciclo.data_fim)
+    # Check-ins antecipados (antes do início do ciclo) também cabem no eixo.
+    inicio = min([ciclo.data_inicio, *(ponto.data for ponto in pontos)])
+    return Serie(kr, pontos, referencias, eixo_percentual, inicio, ciclo.data_fim)
 
 
 def desenhar(serie: Serie, hoje: date | None = None, compacto: bool = False) -> Desenho:

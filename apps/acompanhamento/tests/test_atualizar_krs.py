@@ -4,15 +4,17 @@ from datetime import date, timedelta
 from decimal import Decimal as D
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.acompanhamento import services
+from apps.acompanhamento.grafico import serie_do_kr
 from apps.acompanhamento.models import CheckIn
 from apps.cadastros import services as cadastros
-from apps.cadastros.tests.fabricas import ATOR, TODAS
+from apps.cadastros.tests.fabricas import ATOR, TODAS, trimestre
 from apps.okrs import services as okrs
 from apps.okrs.tests.fabricas import Cenario
 
@@ -180,7 +182,7 @@ def test_data_anterior_ao_ultimo_checkin_nao_repete_valor(client, alfa):
 def test_nada_preenchido_nao_grava(client, alfa):
     kr = alfa.kr(alfa.objetivo())
 
-    assert "Nenhum KR foi preenchido" in html(enviar(client, kr))
+    assert "Nenhuma linha foi preenchida" in html(enviar(client, kr))
     assert not CheckIn.objects.exists()
 
 
@@ -274,3 +276,70 @@ def test_kr_com_id_acima_de_mil(client, alfa):
     kr.save(force_insert=True)
 
     assert 'name="kr" value="1234"' in html(client.get(reverse(URL)))
+
+
+# ------------------------------------------------- ciclo que ainda não começou
+
+
+@pytest.fixture
+def kr_futuro(alfa):
+    return alfa.kr(alfa.objetivo(ciclo=trimestre(alfa.anual, 3)), titulo="KR do T3")
+
+
+def test_ciclo_escolhido_mostra_os_krs_mesmo_antes_do_inicio(client, kr_futuro):
+    ciclo = kr_futuro.objetivo.ciclo
+
+    conteudo = html(client.get(reverse(URL), {"ciclo": ciclo.pk}))
+
+    assert "KR do T3" in conteudo
+    assert "Este ciclo ainda não começou" in conteudo
+
+
+def test_sem_ciclo_escolhido_aponta_o_proximo(client, alfa, kr_futuro):
+    conteudo = html(client.get(reverse(URL), {"empresa": alfa.empresa.pk}))
+
+    assert "KR do T3" not in conteudo
+    assert "começa em 01/07/2026" in conteudo
+    assert f'ciclo={kr_futuro.objetivo.ciclo_id}"' in conteudo
+
+
+def test_checkin_antecipado_grava_aparece_no_grafico_e_pode_ser_retificado(client, kr_futuro):
+    filtros = f"?ciclo={kr_futuro.objetivo.ciclo_id}"
+    campos = {f"valor_{kr_futuro.pk}": "110", f"status_informado_{kr_futuro.pk}": "no_ritmo"}
+
+    resposta = enviar(client, kr_futuro, filtros=filtros, **campos)
+
+    assert "1 check-in registrado." in html(resposta)
+    original = CheckIn.objects.get()
+    assert original.data_referencia == HOJE
+    assert serie_do_kr(kr_futuro).inicio == HOJE
+
+    services.retificar_checkin(
+        original.pk,
+        dados={
+            "valor": D("112"),
+            "status_informado": "no_ritmo",
+            "autor_informado": kr_futuro.responsavel,
+            "justificativa_retificacao": "Valor corrigido",
+        },
+        ator=ATOR,
+        escopo=TODAS,
+        hoje=date(2026, 7, 10),  # o ciclo já começou
+    )
+    assert CheckIn.objects.count() == 2
+
+
+def test_depois_do_inicio_a_data_volta_a_ser_do_ciclo(kr_futuro):
+    with pytest.raises(ValidationError, match="anterior ao início do ciclo"):
+        services.registrar_checkin(
+            kr_id=kr_futuro.pk,
+            dados={
+                "data_referencia": date(2026, 6, 30),
+                "valor": D("110"),
+                "status_informado": "no_ritmo",
+                "autor_informado": kr_futuro.responsavel,
+            },
+            ator=ATOR,
+            escopo=TODAS,
+            hoje=date(2026, 7, 10),
+        )

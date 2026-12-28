@@ -1,8 +1,11 @@
+from functools import partial
+
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.utils.http import urlencode
 
 from apps.acompanhamento import encerramento, services
 from apps.acompanhamento.forms import (
@@ -11,6 +14,7 @@ from apps.acompanhamento.forms import (
     DadosDoLoteForm,
     EncerramentoForm,
     LinhaCheckInForm,
+    LinhaIniciativaForm,
     ReabrirCicloForm,
 )
 from apps.acompanhamento.linha_do_tempo import CATEGORIAS, linha_do_tempo
@@ -80,45 +84,26 @@ def checkin_retificar(request, pk):
     )
 
 
-KRS_POR_PAGINA = 50
+ITENS_NA_TELA = 50
 
 
 def atualizar_krs(request):
-    """Vários check-ins em uma só tela. Só as linhas preenchidas são gravadas."""
+    """Aba KRs da tela Atualizar: vários check-ins de uma vez."""
     escopo = escopo_da_requisicao(request)
     hoje = timezone.localdate()
-    valores, filtros_qs = filtros(request, "empresa", "owner", "responsavel", "ciclo", "atrasados")
-    empresa_id = inteiro(valores["empresa"])
-    ciclo_id = inteiro(valores["ciclo"])
+    lista = _ler_filtros(request, "atrasados")
 
     if request.method == "POST":
-        # Os KRs vêm da própria tela enviada, e não dos filtros: a lista pode ter
-        # mudado (por exemplo, "só atrasados") entre abrir e salvar.
-        enviados = {int(pk) for pk in request.POST.getlist("kr") if pk.isdigit()}
-        krs = list(okrs.krs_para_checkin(escopo, hoje, ids=enviados))
+        krs = _itens_enviados(request, "kr", okrs.krs_para_checkin, escopo, hoje)
         situacoes_em_lote(krs, hoje)
-        if len(krs) < len(enviados):
-            messages.warning(
-                request,
-                "Alguns KRs saíram da lista porque foram encerrados ou não aceitam mais check-ins.",
-            )
-        pagina_atual = None
     else:
-        krs = list(
-            okrs.krs_para_checkin(
-                escopo,
-                hoje,
-                empresa_id=empresa_id,
-                owner_id=inteiro(valores["owner"]),
-                responsavel_id=inteiro(valores["responsavel"]),
-                ciclo_id=ciclo_id,
-            )
-        )
+        krs = list(okrs.krs_para_checkin(escopo, hoje, **lista["recorte"]))
+        if not krs:
+            lista.update(_explicar_vazio(okrs.krs_para_checkin, escopo, hoje, lista["recorte"]))
         situacoes_em_lote(krs, hoje)
-        if valores["atrasados"] == "1":
+        if lista["filtros"]["atrasados"] == "1":
             krs = [kr for kr in krs if kr.situacao.atrasado]
-        pagina_atual = Paginator(krs, KRS_POR_PAGINA).get_page(request.GET.get("pagina"))
-        krs = list(pagina_atual.object_list)
+        krs = _paginar(request, krs, lista)
 
     fins = [kr.objetivo.ciclo.data_fim for kr in krs]
     geral = DadosDoLoteForm(
@@ -128,36 +113,117 @@ def atualizar_krs(request):
     )
     linhas = [LinhaCheckInForm(request.POST or None, kr=kr) for kr in krs]
     if request.method == "POST":
-        quantidade = _gravar_lote(request, geral, linhas, escopo, hoje)
+        quantidade = _gravar_lote(
+            request, geral, linhas, services.registrar_checkins_em_lote, escopo, hoje
+        )
         if quantidade:
-            messages.success(
-                request,
-                f"{quantidade} check-in{'s registrados' if quantidade > 1 else ' registrado'}.",
-            )
+            plural = "s registrados" if quantidade > 1 else " registrado"
+            messages.success(request, f"{quantidade} check-in{plural}.")
             return redirect(request.get_full_path())
+    pessoas = okrs.owners_e_responsaveis(escopo, lista["empresa_id"])
+    contexto = {"aba": "krs", "geral": geral, "linhas": linhas, **lista, **pessoas}
+    return _tela_atualizar(request, "acompanhamento/atualizar_krs.html", contexto, escopo, hoje)
 
-    return render(
-        request,
-        "acompanhamento/atualizar_krs.html",
-        {
-            "geral": geral,
-            "linhas": linhas,
-            "pagina": pagina_atual,
-            "filtros": valores,
-            "filtrado": any(valores.values()),
-            "filtros_qs": filtros_qs,
-            "empresa_id": empresa_id,
-            "owner_id": inteiro(valores["owner"]),
-            "responsavel_id": inteiro(valores["responsavel"]),
-            "ciclo_id": ciclo_id,
-            "empresas": cadastros.listar_empresas(escopo, situacao="todas"),
-            "grupos_ciclo": cadastros.opcoes_de_ciclo(escopo, empresa_id=empresa_id),
-            **okrs.owners_e_responsaveis(escopo, empresa_id),
-        },
+
+def atualizar_iniciativas(request):
+    """Aba Iniciativas da tela Atualizar: status e comentário de várias de uma vez."""
+    escopo = escopo_da_requisicao(request)
+    hoje = timezone.localdate()
+    lista = _ler_filtros(request, "situacao")
+
+    if request.method == "POST":
+        iniciativas = _itens_enviados(
+            request, "iniciativa", okrs.iniciativas_para_atualizar, escopo, hoje
+        )
+    else:
+        buscar = partial(okrs.iniciativas_para_atualizar, situacao=lista["filtros"]["situacao"])
+        iniciativas = list(buscar(escopo, hoje, **lista["recorte"]))
+        if not iniciativas:
+            lista.update(_explicar_vazio(buscar, escopo, hoje, lista["recorte"]))
+        iniciativas = _paginar(request, iniciativas, lista)
+    for iniciativa in iniciativas:
+        iniciativa.atrasada = iniciativa.atrasada_em(hoje)
+
+    geral = DadosDoLoteForm(request.POST or None, initial={"data_referencia": hoje})
+    linhas = [LinhaIniciativaForm(request.POST or None, iniciativa=i) for i in iniciativas]
+    if request.method == "POST":
+        quantidade = _gravar_lote(
+            request, geral, linhas, services.registrar_atualizacoes_em_lote, escopo, hoje
+        )
+        if quantidade:
+            plural = "iniciativas atualizadas" if quantidade > 1 else "iniciativa atualizada"
+            messages.success(request, f"{quantidade} {plural}.")
+            return redirect(request.get_full_path())
+    pessoas = okrs.owners_e_responsaveis(escopo, lista["empresa_id"], de_iniciativas=True)
+    contexto = {"aba": "iniciativas", "geral": geral, "linhas": linhas, **lista, **pessoas}
+    return _tela_atualizar(
+        request, "acompanhamento/atualizar_iniciativas.html", contexto, escopo, hoje
     )
 
 
-def _gravar_lote(request, geral, linhas, escopo, hoje) -> int:
+# Apoio às duas abas da tela Atualizar.
+
+
+def _ler_filtros(request, *proprios) -> dict:
+    """Filtros da tela. `proprios`: os que só existem na aba atual."""
+    valores, filtros_qs = filtros(request, "empresa", "owner", "responsavel", "ciclo", *proprios)
+    recorte = {
+        f"{nome}_id": inteiro(valores[nome])
+        for nome in ("empresa", "owner", "responsavel", "ciclo")
+    }
+    # O responsável não acompanha a troca de aba: a lista de nomes é outra.
+    comuns = {n: valores[n] for n in ("empresa", "owner", "ciclo") if valores[n]}
+    return {
+        "filtros": valores,
+        "filtrado": any(valores.values()),
+        "filtros_qs": filtros_qs,
+        "abas_qs": urlencode(comuns),
+        "recorte": recorte,
+        **recorte,
+    }
+
+
+def _itens_enviados(request, campo, buscar, escopo, hoje) -> list:
+    """Itens da própria tela enviada, e não dos filtros: a lista pode ter mudado (por
+    exemplo, "só atrasados") entre abrir e salvar."""
+    enviados = {int(pk) for pk in request.POST.getlist(campo) if pk.isdigit()}
+    itens = list(buscar(escopo, hoje, ids=enviados))
+    if len(itens) < len(enviados):
+        messages.warning(
+            request, "Alguns itens saíram da lista porque não aceitam mais atualizações."
+        )
+    return itens
+
+
+def _explicar_vazio(buscar, escopo, hoje, recorte) -> dict:
+    """Por que a lista veio vazia: o próximo ciclo a começar ou o ciclo sem itens."""
+    if not recorte["ciclo_id"]:
+        futuros = buscar(escopo, hoje, ciclos_futuros=True, **recorte)
+        proximo = futuros.order_by("objetivo__ciclo__data_inicio", "id").first()
+        return {"proximo_ciclo": proximo and proximo.objetivo.ciclo}
+    if buscar(escopo, hoje, ciclo_id=recorte["ciclo_id"]).exists():
+        return {}
+    ciclos = cadastros.listar_ciclos(escopo).filter(pk=recorte["ciclo_id"])
+    return {"ciclo_vazio": ciclos.first()}
+
+
+def _paginar(request, itens, lista) -> list:
+    lista["pagina"] = Paginator(itens, ITENS_NA_TELA).get_page(request.GET.get("pagina"))
+    return list(lista["pagina"].object_list)
+
+
+def _tela_atualizar(request, template, contexto, escopo, hoje):
+    contexto |= {
+        "antes_do_inicio": any(
+            linha.objetivo.ciclo.data_inicio > hoje for linha in contexto["linhas"]
+        ),
+        "empresas": cadastros.listar_empresas(escopo, situacao="todas"),
+        "grupos_ciclo": cadastros.opcoes_de_ciclo(escopo, empresa_id=contexto["empresa_id"]),
+    }
+    return render(request, template, contexto)
+
+
+def _gravar_lote(request, geral, linhas, registrar, escopo, hoje) -> int:
     """Grava as linhas preenchidas; devolve quantas (0 se nada foi gravado)."""
     validas = [linha.is_valid() for linha in linhas]
     if not (geral.is_valid() and all(validas)):
@@ -165,19 +231,15 @@ def _gravar_lote(request, geral, linhas, escopo, hoje) -> int:
         return 0
     preenchidas = [linha for linha in linhas if linha.preenchida]
     if not preenchidas:
-        messages.info(request, "Nenhum KR foi preenchido, então nada foi gravado.")
+        messages.info(request, "Nenhuma linha foi preenchida, então nada foi gravado.")
         return 0
     data_referencia = geral.cleaned_data["data_referencia"]
     for linha in preenchidas:
         linha.validar_data(data_referencia)
     if not any(linha.errors for linha in preenchidas):
-        comuns = {
-            "data_referencia": data_referencia,
-            "confirmar_ciclo_encerrado": geral.cleaned_data.get("confirmar_ciclo_encerrado"),
-        }
         try:
-            criados = services.registrar_checkins_em_lote(
-                {linha.kr.pk: {**linha.dados(), **comuns} for linha in preenchidas},
+            criados = registrar(
+                {linha.item.pk: {**linha.dados(), **geral.cleaned_data} for linha in preenchidas},
                 ator=ator_da_requisicao(request),
                 escopo=escopo,
                 hoje=hoje,
@@ -185,9 +247,9 @@ def _gravar_lote(request, geral, linhas, escopo, hoje) -> int:
             return len(criados)
         except services.ErrosDoLote as lote:
             for linha in preenchidas:
-                for mensagem in lote.erros.get(linha.kr.pk, []):
+                for mensagem in lote.erros.get(linha.item.pk, []):
                     linha.add_error(None, mensagem)
-    messages.error(request, "Nada foi gravado. Corrija os KRs destacados.")
+    messages.error(request, "Nada foi gravado. Corrija as linhas destacadas.")
     return 0
 
 

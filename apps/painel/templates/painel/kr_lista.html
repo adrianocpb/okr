@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block titulo %}KRs{% endblock %}
+
+{% block conteudo %}
+  <nav class="trilha" aria-label="Trilha"><a href="{% url 'painel:painel' %}?{{ qs_compartilhado }}">Voltar ao painel</a></nav>
+  <div class="cabecalho-pagina">
+    <h1>KRs</h1>
+    <a class="botao botao--primario" href="{% url 'acompanhamento:atualizar_krs' %}?{{ filtros_qs }}">{% include "_icone.html" with nome="atualizar" %}Atualizar vários KRs</a>
+  </div>
+
+  {% include "okrs/_filtros.html" with situacao_atual=situacao_atual %}
+
+  <section class="cartao" aria-labelledby="titulo-krs">
+    <h2 id="titulo-krs" class="cartao__titulo">{{ pagina.paginator.count }} KR{{ pagina.paginator.count|pluralize }}</h2>
+    {% if situacoes or total_atrasados or atrasados %}
+      <ul class="situacoes" aria-label="Filtrar por situação">
+        {% for codigo, rotulo, quantidade, ativa, qs in situacoes %}<li><a class="situacao-link" href="?{{ qs }}"{% if ativa %} aria-current="true"{% endif %}><span class="ponto situacao-cor--{{ codigo }}"></span><span>{{ rotulo }} <strong>{{ quantidade }}</strong></span></a></li>{% endfor %}
+        {% if total_atrasados or atrasados %}<li><a class="situacao-link" href="?{{ qs_atrasados }}"{% if atrasados %} aria-current="true"{% endif %}><span>Check-in atrasado <strong>{{ total_atrasados }}</strong></span></a></li>{% endif %}
+      </ul>
+    {% endif %}
+    {% if pagina.object_list %}
+      <ul class="linhas">
+        {% for kr in pagina.object_list %}
+          <li><a class="linha linha--kr" href="{% url 'okrs:kr_detalhe' kr.pk %}">
+            <span>
+              <span class="linha__titulo">{{ kr.titulo }}</span>
+              <span class="linha__meta">{{ kr.objetivo.empresa.sigla }} · {{ kr.objetivo.ciclo.rotulo }} · {{ kr.objetivo.titulo }} · {{ kr.responsavel.nome }}</span>
+            </span>
+            {% include "okrs/_progresso.html" with situacao=kr.situacao %}
+            <span class="linha__situacao">
+              <span><span class="ponto situacao-cor--{{ kr.categoria }}"></span> {{ kr.rotulo_categoria }}</span>
+              {% if kr.situacao.atrasado %}<span class="linha__meta">atrasado há {{ kr.situacao.dias_em_atraso }} dia{{ kr.situacao.dias_em_atraso|pluralize }}</span>{% endif %}
+            </span>
+          </a></li>
+        {% endfor %}
+      </ul>
+      {% include "core/_paginacao.html" %}
+    {% else %}
+      <p class="texto-suave">Nenhum KR com esses filtros.</p>
+    {% endif %}
+  </section>
+{% endblock %}

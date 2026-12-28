@@ -1,4 +1,4 @@
-// "Atualizar KRs": destaca e conta as linhas preenchidas e avisa antes de sair da
+// Tela Atualizar (KRs e iniciativas): destaca e conta as linhas preenchidas e avisa antes de sair da
 // página com algo por salvar. Sem JavaScript, o formulário funciona normalmente.
 (function () {
   "use strict";
@@ -23,7 +23,7 @@
       linha.classList.toggle("lote__linha--preenchida", mudou);
       if (mudou) total += 1;
     });
-    contagem.textContent = total === 0 ? "" : total + (total === 1 ? " KR preenchido" : " KRs preenchidos");
+    contagem.textContent = total === 0 ? "" : total + " " + (total === 1 ? form.dataset.um : form.dataset.varios);
     return total;
   }
 

@@ -137,19 +137,23 @@ RF-56 (24/12/2026): iniciativa tem **prioridade** (Alta, Média, Baixa; padrão 
 | RF-38 | O check-in guarda uma **cópia da linha de base e da meta vigentes** no momento do registro, para que o progresso histórico possa ser reproduzido mesmo que a meta mude depois. |
 | RF-39 | Sem autenticação, o autor é **selecionado manualmente** entre as pessoas e exibido como "informado, não verificado". Com autenticação, o sistema também registra o usuário autenticado, e só então o autor aparece como verificado. |
 | RF-40 | A data/hora de registro é atribuída pelo sistema e não é editável. A data de referência é informada pelo usuário e não pode ser futura. |
+| RF-40a | Check-in antecipado (28/12/2026): antes de o ciclo começar, já é possível registrar check-ins, com data de hoje ou anterior. Depois do início, a data deve estar dentro do ciclo. Na tela **Atualizar**, escolher um ciclo mostra sempre os KRs dele, mesmo que ainda não tenha começado. |
 | RF-41 | Histórico de check-ins do KR em ordem cronológica, com valores, status, comentários e autor. |
 | RF-41a | **Progresso atual × histórico** [Decisão de implementação na E7]: o progresso atual do KR aplica o valor do check-in vigente à configuração **atual** do KR (se a meta mudou, o efeito aparece imediatamente); cada check-in do histórico mantém o cálculo com a medição **da sua época** (cópia gravada no registro). |
 | RF-41b | Check-ins não entram no histórico de alterações estruturais; formam um histórico próprio. Check-ins não são aceitos em KR ou objetivo cancelado. Um marco já registrado em check-in não pode ser removido. |
 
-RF-57 (24/12/2026): a tela **Atualizar KRs** registra vários check-ins de uma vez, com filtros por empresa, Owner, responsável, ciclo e atraso. Só as linhas preenchidas geram check-in; valor ou status em branco repete o último (exceto em data anterior a ele). A gravação é tudo ou nada. O autor informado é o responsável pelo KR, e o usuário logado fica como quem registrou.
+RF-57 (24/12/2026): a aba **KRs** da tela **Atualizar** registra vários check-ins de uma vez, com filtros por empresa, Owner, responsável, ciclo e atraso. Só as linhas preenchidas geram check-in; valor ou status em branco repete o último (exceto em data anterior a ele). A gravação é tudo ou nada. O autor informado é o responsável pelo KR, e o usuário logado fica como quem registrou.
+
+RF-57a (28/12/2026): a tela **Atualizar** tem duas abas, **KRs** e **Iniciativas**; empresa, Owner e ciclo se mantêm ao trocar de aba. A aba **Iniciativas** registra de uma vez o status e o comentário de várias iniciativas de objetivos ativos, com filtros por empresa, Owner, responsável, ciclo e situação (em aberto, só atrasadas ou todas). Só as linhas preenchidas são gravadas, tudo ou nada; status em branco repete o atual (exceto em data anterior à última atualização). O autor informado é o responsável pela iniciativa. Cancelar uma iniciativa continua sendo feito na página dela.
 
 ### 3.8. Dashboard, visualizações e alertas
 
 | ID | Requisito |
 |---|---|
-| RF-42 | Visão consolidada de objetivos e KRs, com filtros combináveis por **empresa**, **ciclo**, **período** e **status/situação**. Como cada empresa tem seus ciclos, o filtro **ciclo** lista os ciclos das empresas selecionadas e o filtro **período** usa intervalo de datas (mostra os ciclos que se sobrepõem ao intervalo), o que permite visões entre empresas mesmo com calendários diferentes. [Decisão proposta; ver Q-20] |
+| RF-42 | Visão consolidada de objetivos e KRs, com filtros combináveis por **empresa**, **ciclo**, **Owner** e **status do objetivo**. Os mesmos filtros valem no Painel, em Objetivos e em KRs, e acompanham a passagem de uma tela para outra. O filtro **ciclo** oferece "Em andamento hoje", "Todos os ciclos" e os ciclos da empresa escolhida [Decisão de 28/12/2026; substitui o filtro por intervalo de datas da Q-20]. |
 | RF-43 | Cada KR exibe seu progresso **individualmente**, com valor atual, meta e unidade próprios. |
-| RF-43a | O painel é a página inicial [Decisão de implementação na E10]. Padrão: objetivos **ativos** dos ciclos **em andamento hoje**; os filtros permitem outros ciclos, períodos e status, e um filtro adicional por situação de KR. Objetivos aparecem do mais crítico para o menos crítico; alertas são listados do mais grave para o menos grave. |
+| RF-43a | O painel é a página inicial. Padrão: objetivos **ativos** dos ciclos **em andamento hoje**. Mostra os totais de objetivos e de KRs (clicáveis, levam às listas com os mesmos filtros), os KRs por situação (cada situação abre os KRs correspondentes), a comparação por empresa, os 5 objetivos mais críticos e **Agir agora** (ver 7.6) [Revisto em 28/12/2026]. |
+| RF-43b | A tela **KRs** lista, só para consulta, os KRs não cancelados dos objetivos filtrados, do mais crítico para o menos crítico, com filtros por situação e por check-in atrasado. [28/12/2026] |
 | RF-44 | O agrupamento por objetivo, empresa ou ciclo exibe **contagens por situação** (por exemplo, "3 no ritmo, 1 em risco, 1 sem check-in"), **nunca média ou soma de percentuais** de KRs distintos. Não haverá indicador numérico agregado por objetivo [Decidido em Q-09]. |
 | RF-45 | Cada KR exibe uma **cor de progresso** que migra do vermelho ao verde conforme se aproxima da meta (ver 7.5); alertas visuais (ver 7.6) são destacados no dashboard e nas telas de objetivo e KR. [Decidido em Q-12] |
 | RF-46 | Gráfico de evolução de cada KR ao longo dos check-ins, com a meta e a linha de base. |
@@ -174,7 +178,7 @@ RF-57 (24/12/2026): a tela **Atualizar KRs** registra vários check-ins de uma v
 | RNF-09 | Erros apresentados ao usuário com mensagem compreensível; detalhes técnicos apenas em log. |
 | RNF-10 | Edição concorrente protegida por bloqueio otimista (nenhuma alteração sobrescreve outra sem aviso). |
 | RNF-11 | Testes automatizados de regras de negócio, persistência e interface (ver Plano §3). |
-| RNF-12 | Navegação consistente: menu fixo com Painel, Ciclos, Objetivos, Empresas, Usuários; layout base único reaproveitado pelos módulos. |
+| RNF-12 | Navegação consistente: menu fixo com Painel, Ciclos, Objetivos, KRs, Empresas, Usuários; layout base único reaproveitado pelos módulos. |
 | RNF-13 | Telas de listagem com resposta inferior a 1 s em ambiente local para até 10 empresas [Decidido em Q-16], 2.000 objetivos e 50.000 check-ins (os dois últimos números são margem de segurança proposta). |
 | RNF-14 | Acessibilidade básica: rótulos nos campos, contraste adequado e situação não indicada apenas por cor (sempre com texto ou ícone). |
 
@@ -341,6 +345,8 @@ Cada KR exibe uma cor que **migra do vermelho ao verde** à medida que o valor s
 | Responsável inativo | Owner, Sponsor ou responsável arquivado |
 
 Os alertas são apenas visuais; nenhuma notificação é enviada.
+
+Onde aparecem (28/12/2026): **Agir agora**, no painel, reúne KR em risco, fora do limite ou com check-in atrasado e iniciativa atrasada, de objetivos ativos; cada item aparece uma única vez, com todos os seus motivos. KR em atenção aparece na contagem por situação. Objetivo sem KR e responsável inativo aparecem na tela do objetivo.
 
 ---
 

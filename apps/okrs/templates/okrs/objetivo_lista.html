@@ -1,38 +1,21 @@
 {% extends "base.html" %}
-{% load static okrs_formato %}
+{% load l10n static okrs_formato %}
 
 {% block titulo %}Objetivos{% endblock %}
 
 {% block conteudo %}
+  <nav class="trilha" aria-label="Trilha"><a href="{% url 'painel:painel' %}?{{ qs_compartilhado }}">Voltar ao painel</a></nav>
   <div class="cabecalho-pagina">
     <h1>Objetivos</h1>
-    <a class="botao botao--primario" href="{% url 'okrs:objetivo_novo' %}{% if empresa_id %}?empresa={{ empresa_id }}{% endif %}">{% include "_icone.html" with nome="mais" %}Novo objetivo</a>
+    <a class="botao botao--primario" href="{% url 'okrs:objetivo_novo' %}{% if filtros.empresa_id %}?empresa={{ filtros.empresa_id|unlocalize }}{% endif %}">{% include "_icone.html" with nome="mais" %}Novo objetivo</a>
   </div>
 
-  <form method="get" class="filtros" role="search" aria-label="Filtrar objetivos">
-    <label>Buscar
-      <input type="search" name="busca" value="{{ filtros.busca }}" placeholder="Título">
-    </label>
-    <label>Empresa
-      <select name="empresa">
-        <option value="">Todas</option>
-        {% for empresa in empresas %}<option value="{{ empresa.pk }}"{% if empresa.pk == empresa_id %} selected{% endif %}>{{ empresa.sigla }}</option>{% endfor %}
-      </select>
-    </label>
-    <label>Ciclo
-      <select name="ciclo">
-        <option value="">Todos</option>
-        {% include "_opcoes_ciclo.html" %}
-      </select>
-    </label>
-    <label>Status
-      <select name="status">
-        {% for valor, rotulo in status_opcoes.items %}<option value="{{ valor }}"{% if valor == filtros.status %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}
-      </select>
-    </label>
-    <button type="submit" class="botao botao--primario">{% include "_icone.html" with nome="filtro" %}Filtrar</button>
-    {% if filtrado %}<a class="botao botao--fantasma" href="{% url 'okrs:objetivo_lista' %}">Limpar filtros</a>{% endif %}
-  </form>
+  {% include "okrs/_filtros.html" with com_busca=True %}
+
+  <div class="cabecalho-secao">
+    <h2>{{ pagina.paginator.count }} objetivo{{ pagina.paginator.count|pluralize }}</h2>
+    {% if pagina.object_list and not busca %}<a href="{% url 'painel:kr_lista' %}?{{ qs_compartilhado }}">Ver os KRs destes objetivos</a>{% endif %}
+  </div>
 
   {% if pagina.object_list %}
     <div class="acoes acoes--lista" data-controles-expansao hidden>

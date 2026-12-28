@@ -1,0 +1,24 @@
+{% load l10n okrs_formato %}{# KRs de um objetivo na tela Atualizar. Espera `linhas` (LinhaCheckInForm). #}
+<thead><tr><th scope="col">KR</th><th scope="col">Hoje</th><th scope="col">Novo valor</th><th scope="col">Status</th><th scope="col">Comentário</th></tr></thead>
+<tbody>
+  {% for linha in linhas %}
+    <tr{% if linha.errors %} class="lote__linha--erro"{% endif %} data-linha>
+      <td>
+        <input type="hidden" name="kr" value="{{ linha.kr.pk|unlocalize }}">
+        <a href="{% url 'okrs:kr_detalhe' linha.kr.pk %}"><strong>{{ linha.kr.titulo }}</strong></a>
+        <div class="texto-suave">{{ linha.kr.responsavel.nome }} · {{ linha.kr|resumo_medicao }}</div>
+        {{ linha.non_field_errors }}
+      </td>
+      <td>
+        {% include "okrs/_progresso.html" with situacao=linha.kr.situacao %}
+        <div class="texto-suave">{% if linha.kr.situacao.data_ultimo_checkin %}em {{ linha.kr.situacao.data_ultimo_checkin|date:"d/m/Y" }}{% endif %}{% if linha.kr.situacao.atrasado %} <span class="selo selo--alerta">Atrasado</span>{% endif %}</div>
+      </td>
+      <td>
+        {% if linha.campo_da_medida == "marcos" %}<fieldset class="lote__marcos"><legend class="texto-suave">Marcos concluídos</legend>{{ linha.medida }}</fieldset>{% else %}{{ linha.medida }}{% if linha.kr.unidade %} <span class="texto-suave">{{ linha.kr.unidade }}</span>{% endif %}{% endif %}
+        {{ linha.medida.errors }}
+      </td>
+      <td>{{ linha.status_informado }}{{ linha.status_informado.errors }}</td>
+      <td>{{ linha.comentario }}{{ linha.comentario.errors }}</td>
+    </tr>
+  {% endfor %}
+</tbody>

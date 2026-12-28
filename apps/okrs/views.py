@@ -11,9 +11,10 @@ from apps.cadastros import selectors as cadastros
 from apps.core.acesso import ator_da_requisicao, escopo_da_requisicao
 from apps.core.erros import ErroDeNegocio
 from apps.core.views_apoio import executar as _executar
-from apps.core.views_apoio import filtros as _filtros
 from apps.core.views_apoio import pagina as _pagina
 from apps.okrs import selectors, services
+from apps.okrs.filtros import PADRAO_TODOS
+from apps.okrs.filtros import ler as ler_filtros
 from apps.okrs.forms import (
     CancelarObjetivoForm,
     IniciativaForm,
@@ -30,36 +31,24 @@ def _inteiro(valor: str) -> int | None:
 
 def objetivo_lista(request):
     escopo = escopo_da_requisicao(request)
-    filtros, filtros_qs = _filtros(request, "empresa", "ciclo", "status", "busca")
-    empresa_id = _inteiro(filtros["empresa"])
-    objetivos = selectors.listar_objetivos(
-        escopo,
-        empresa_id=empresa_id,
-        ciclo_id=_inteiro(filtros["ciclo"]),
-        status=filtros["status"],
-        busca=filtros["busca"],
-    )
+    filtros, contexto = ler_filtros(request, escopo, padrao=PADRAO_TODOS)
+    busca = request.GET.get("busca", "").strip()
+    objetivos = filtros.objetivos(escopo, timezone.localdate(), busca=busca)
     pagina_atual = _pagina(request, objetivos)
     selectors.detalhar_objetivos(pagina_atual.object_list)
-    return render(
-        request,
-        "okrs/objetivo_lista.html",
-        {
-            "pagina": pagina_atual,
-            "filtros": filtros,
-            "filtrado": any(filtros.values()),
-            "empresa_id": empresa_id,
-            "ciclo_id": _inteiro(filtros["ciclo"]),
-            "empresas": cadastros.listar_empresas(escopo, situacao="todas"),
-            "grupos_ciclo": cadastros.opcoes_de_ciclo(escopo, empresa_id=empresa_id),
-            "status_opcoes": selectors.STATUS_FILTRO,
-            "filtros_qs": filtros_qs,
-        },
+    contexto.update(
+        pagina=pagina_atual,
+        busca=busca,
+        qs_compartilhado=filtros.qs(),
+        filtros_qs=filtros.qs(busca=busca),
+        filtrado=contexto["filtrado"] or bool(busca),
     )
+    return render(request, "okrs/objetivo_lista.html", contexto)
 
 
 def objetivo_detalhe(request, pk):
     objetivo = selectors.obter_objetivo(escopo_da_requisicao(request), pk)
+    krs = selectors.krs_do_objetivo(objetivo)
     return render(
         request,
         "okrs/objetivo_detalhe.html",
@@ -67,7 +56,10 @@ def objetivo_detalhe(request, pk):
             "objetivo": objetivo,
             "vinculos": selectors.vinculos_do_objetivo(objetivo),
             "form_vinculo": VinculoForm(objetivo=objetivo),
-            "krs": selectors.krs_do_objetivo(objetivo),
+            "krs": krs,
+            "sem_kr_ativo": objetivo.status == objetivo.Status.ATIVO
+            and not objetivo.ciclo.fechado
+            and not any(kr.status == kr.Status.ATIVO for kr in krs),
             "iniciativas": selectors.iniciativas_do_objetivo(objetivo),
             "desdobramento": selectors.desdobramento_trimestral(objetivo),
             "historico": historico_legivel(objetivo),
