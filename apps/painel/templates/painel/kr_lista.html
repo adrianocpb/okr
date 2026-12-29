@@ -26,6 +26,7 @@
             <span>
               <span class="linha__titulo">{{ kr.titulo }}</span>
               <span class="linha__meta">{{ kr.objetivo.empresa.sigla }} · {{ kr.objetivo.ciclo.rotulo }} · {{ kr.objetivo.titulo }} · {{ kr.responsavel.nome }}</span>
+              {% if kr.total_iniciativas %}<span class="selo selo--neutro">{{ kr.total_iniciativas }} iniciativa{{ kr.total_iniciativas|pluralize }}{% if kr.iniciativas_concluidas %} · {{ kr.iniciativas_concluidas }} concluída{{ kr.iniciativas_concluidas|pluralize }}{% endif %}</span>{% else %}<span class="selo selo--alerta">Sem iniciativas</span>{% endif %}
             </span>
             {% include "okrs/_progresso.html" with situacao=kr.situacao %}
             <span class="linha__situacao">

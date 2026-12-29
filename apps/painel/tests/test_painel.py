@@ -318,6 +318,34 @@ def test_lista_de_krs_filtra_por_situacao_e_atraso(client, alfa, hoje_fixo):
     assert len(titulos(situacao="inexistente")) == 3
 
 
+def test_lista_de_krs_conta_e_filtra_pelas_iniciativas(client, alfa, hoje_fixo):
+    objetivo = alfa.objetivo()
+    dupla, cancelada, _nenhuma = (alfa.kr(objetivo, titulo=t) for t in ("Dupla", "Só X", "Zero"))
+    alfa.iniciativa(objetivo, krs=[dupla])
+    alfa.iniciativa(objetivo, krs=[dupla], status="concluida")
+    alfa.iniciativa(objetivo, krs=[dupla, cancelada], status="cancelada")
+
+    def abrir(**filtros):
+        resposta = client.get(reverse("painel:kr_lista"), filtros)
+        krs = resposta.context["pagina"].object_list
+        return {kr.titulo for kr in krs}, resposta.content.decode()
+
+    titulos, conteudo = abrir()
+    assert titulos == {"Dupla", "Só X", "Zero"}
+    assert "2 iniciativas · 1 concluída" in conteudo
+    assert conteudo.count('selo--alerta">Sem iniciativas<') == 2
+    assert "Com iniciativas (1)" in conteudo and "Sem iniciativas (2)" in conteudo
+
+    assert abrir(iniciativas="com")[0] == {"Dupla"}
+    titulos, conteudo = abrir(iniciativas="sem")
+    assert titulos == {"Só X", "Zero"}
+    assert '<option value="sem" selected>' in conteudo
+    # O filtro acompanha os atalhos de situação e as contagens deles.
+    assert "situacao=sem_checkin&amp;iniciativas=sem" in conteudo
+    assert "Sem check-in <strong>2</strong>" in conteudo
+    assert len(abrir(iniciativas="invalido")[0]) == 3
+
+
 def test_lista_de_krs_respeita_as_empresas_do_usuario(alfa, hoje_fixo):
     beta = Cenario(nome="Beta", sigla="BET")
     alfa.kr(alfa.objetivo(), titulo="KR da Alfa")
