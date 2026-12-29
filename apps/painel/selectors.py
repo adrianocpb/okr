@@ -9,6 +9,8 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
 
+from django.db.models import Count, Q
+
 from apps.acompanhamento.selectors import situacoes_em_lote
 from apps.cadastros.models import Empresa
 from apps.core.acesso import EscopoAcesso
@@ -104,12 +106,20 @@ def categoria_do_kr(kr: ResultadoChave) -> str:
 
 def krs_dos_objetivos(objetivos: list[Objetivo], hoje: date) -> list[ResultadoChave]:
     """KRs não cancelados dos objetivos, com `kr.situacao` (sem os textos de exibição) e
-    `kr.categoria`/`kr.rotulo_categoria`. É a mesma conta no Painel e na lista de KRs."""
+    `kr.categoria`/`kr.rotulo_categoria`. É a mesma conta no Painel e na lista de KRs.
+    `kr.total_iniciativas` e `kr.iniciativas_concluidas` não contam as canceladas."""
+    status = Iniciativa.Status
     por_id = {objetivo.pk: objetivo for objetivo in objetivos}
     krs = list(
         ResultadoChave.objects.filter(objetivo__in=list(por_id))
         .exclude(status=ResultadoChave.Status.CANCELADO)
         .select_related("responsavel")
+        .annotate(
+            total_iniciativas=Count("iniciativas", filter=~Q(iniciativas__status=status.CANCELADA)),
+            iniciativas_concluidas=Count(
+                "iniciativas", filter=Q(iniciativas__status=status.CONCLUIDA)
+            ),
+        )
         .order_by("id")
     )
     for kr in krs:

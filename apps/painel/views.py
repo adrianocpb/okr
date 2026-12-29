@@ -49,7 +49,15 @@ def kr_lista(request):
         situacao = ""
     atrasados = "1" if request.GET.get("atrasados") == "1" else ""
 
+    iniciativas = request.GET.get("iniciativas", "")
+    if iniciativas not in ("com", "sem"):
+        iniciativas = ""
+
     todos = selectors.krs_dos_objetivos(list(filtros.objetivos(escopo, hoje)), hoje)
+    com_iniciativas = sum(bool(kr.total_iniciativas) for kr in todos)
+    sem_iniciativas = len(todos) - com_iniciativas
+    if iniciativas:
+        todos = [kr for kr in todos if bool(kr.total_iniciativas) == (iniciativas == "com")]
     contagens = selectors.contar(todos).contagens
     krs = [
         kr
@@ -58,6 +66,11 @@ def kr_lista(request):
     ]
     pagina_atual = pagina(request, selectors.ordenar_krs(krs))
     detalhar_situacoes(pagina_atual.object_list, hoje)
+
+    def qs(**mudancas):
+        proprios = {"situacao": situacao, "atrasados": atrasados, "iniciativas": iniciativas}
+        return filtros.qs(**{**proprios, **mudancas})
+
     contexto.update(
         pagina=pagina_atual,
         # Cada situação liga e desliga o próprio filtro.
@@ -67,7 +80,7 @@ def kr_lista(request):
                 rotulo,
                 contagens.get(codigo, 0),
                 codigo == situacao,
-                filtros.qs(situacao="" if codigo == situacao else codigo, atrasados=atrasados),
+                qs(situacao="" if codigo == situacao else codigo),
             )
             for codigo, rotulo in selectors.SITUACOES_KR.items()
             if contagens.get(codigo) or codigo == situacao
@@ -75,9 +88,14 @@ def kr_lista(request):
         situacao_atual=situacao,
         atrasados=atrasados,
         total_atrasados=sum(kr.situacao.atrasado for kr in todos),
-        qs_atrasados=filtros.qs(situacao=situacao, atrasados="" if atrasados else "1"),
+        qs_atrasados=qs(atrasados="" if atrasados else "1"),
         qs_compartilhado=filtros.qs(),
-        filtros_qs=filtros.qs(situacao=situacao, atrasados=atrasados),
-        filtrado=contexto["filtrado"] or bool(situacao or atrasados),
+        filtros_qs=qs(),
+        filtrado=contexto["filtrado"] or bool(situacao or atrasados or iniciativas),
+        opcoes_iniciativas=[
+            ("", "Todos", not iniciativas),
+            ("com", f"Com iniciativas ({com_iniciativas})", iniciativas == "com"),
+            ("sem", f"Sem iniciativas ({sem_iniciativas})", iniciativas == "sem"),
+        ],
     )
     return render(request, "painel/kr_lista.html", contexto)
