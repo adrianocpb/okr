@@ -1,0 +1,7 @@
+{% load l10n %}{# Filtro de dimensão do KR. Espera `opcoes_dimensao` e `dimensao`. #}
+<label>Dimensão
+  <select name="dimensao">
+    <option value="">Todas</option>
+    {% for valor, rotulo in opcoes_dimensao %}<option value="{{ valor|unlocalize }}"{% if valor == dimensao %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+  </select>
+</label>

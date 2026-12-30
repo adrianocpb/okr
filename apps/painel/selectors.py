@@ -16,6 +16,7 @@ from apps.cadastros.models import Empresa
 from apps.core.acesso import EscopoAcesso
 from apps.okrs.filtros import Filtros
 from apps.okrs.models import Iniciativa, Objetivo, ResultadoChave
+from apps.okrs.selectors import SEM_DIMENSAO, alteraveis
 
 # Situações de KR, da mais crítica para a menos crítica (Especificação §7.4).
 SITUACOES_KR = {
@@ -113,7 +114,7 @@ def krs_dos_objetivos(objetivos: list[Objetivo], hoje: date) -> list[ResultadoCh
     krs = list(
         ResultadoChave.objects.filter(objetivo__in=list(por_id))
         .exclude(status=ResultadoChave.Status.CANCELADO)
-        .select_related("responsavel")
+        .select_related("responsavel", "dimensao")
         .annotate(
             total_iniciativas=Count("iniciativas", filter=~Q(iniciativas__status=status.CANCELADA)),
             iniciativas_concluidas=Count(
@@ -129,6 +130,13 @@ def krs_dos_objetivos(objetivos: list[Objetivo], hoje: date) -> list[ResultadoCh
         kr.categoria = categoria_do_kr(kr)
         kr.rotulo_categoria = SITUACOES_KR[kr.categoria]
     return krs
+
+
+def na_dimensao(krs: list[ResultadoChave], dimensao: int | str | None) -> list[ResultadoChave]:
+    if not dimensao:
+        return krs
+    procurada = None if dimensao == SEM_DIMENSAO else dimensao
+    return [kr for kr in krs if kr.dimensao_id == procurada]
 
 
 def contar(krs: list[ResultadoChave]) -> Distribuicao:
@@ -202,8 +210,10 @@ def montar_painel(escopo: EscopoAcesso, filtros: Filtros, hoje: date) -> Painel:
     cartoes.sort(key=_ordem_do_cartao)
 
     empresas = {objetivo.empresa_id: objetivo.empresa for objetivo in objetivos}
-    acoes = [acao for kr in krs if (acao := _acao_do_kr(kr))]
-    acoes.extend(_acoes_de_iniciativas(objetivos, hoje))
+    # "Agir agora" só traz o que a pessoa pode atualizar.
+    seus = alteraveis(escopo, [objetivo.pk for objetivo in objetivos])
+    acoes = [acao for kr in krs if kr.objetivo_id in seus and (acao := _acao_do_kr(kr))]
+    acoes.extend(_acoes_de_iniciativas([o for o in objetivos if o.pk in seus], hoje))
     acoes.sort(key=lambda acao: acao.ordem)
     return Painel(
         cartoes=cartoes,

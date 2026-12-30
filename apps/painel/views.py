@@ -7,7 +7,9 @@ from apps.acompanhamento.selectors import detalhar_situacoes
 from apps.core.acesso import escopo_da_requisicao
 from apps.core.views_apoio import pagina
 from apps.okrs.filtros import ler as ler_filtros
+from apps.okrs.filtros import ler_dimensao
 from apps.painel import selectors
+from apps.painel.mapa import montar_mapa
 
 OBJETIVOS_NO_PAINEL = 5
 ACOES_VISIVEIS = 5
@@ -53,7 +55,11 @@ def kr_lista(request):
     if iniciativas not in ("com", "sem"):
         iniciativas = ""
 
+    dimensao, contexto_dimensao = ler_dimensao(request)
+    contexto.update(contexto_dimensao)
+
     todos = selectors.krs_dos_objetivos(list(filtros.objetivos(escopo, hoje)), hoje)
+    todos = selectors.na_dimensao(todos, dimensao)
     com_iniciativas = sum(bool(kr.total_iniciativas) for kr in todos)
     sem_iniciativas = len(todos) - com_iniciativas
     if iniciativas:
@@ -68,7 +74,12 @@ def kr_lista(request):
     detalhar_situacoes(pagina_atual.object_list, hoje)
 
     def qs(**mudancas):
-        proprios = {"situacao": situacao, "atrasados": atrasados, "iniciativas": iniciativas}
+        proprios = {
+            "dimensao": dimensao,
+            "situacao": situacao,
+            "atrasados": atrasados,
+            "iniciativas": iniciativas,
+        }
         return filtros.qs(**{**proprios, **mudancas})
 
     contexto.update(
@@ -91,7 +102,7 @@ def kr_lista(request):
         qs_atrasados=qs(atrasados="" if atrasados else "1"),
         qs_compartilhado=filtros.qs(),
         filtros_qs=qs(),
-        filtrado=contexto["filtrado"] or bool(situacao or atrasados or iniciativas),
+        filtrado=contexto["filtrado"] or bool(dimensao or situacao or atrasados or iniciativas),
         opcoes_iniciativas=[
             ("", "Todos", not iniciativas),
             ("com", f"Com iniciativas ({com_iniciativas})", iniciativas == "com"),
@@ -99,3 +110,18 @@ def kr_lista(request):
         ],
     )
     return render(request, "painel/kr_lista.html", contexto)
+
+
+def mapa(request):
+    """Árvore dos OKRs, da empresa às iniciativas. Só consulta."""
+    escopo = escopo_da_requisicao(request)
+    filtros, contexto = ler_filtros(request, escopo)
+    dimensao, contexto_dimensao = ler_dimensao(request)
+    contexto.update(
+        contexto_dimensao,
+        mapa=montar_mapa(escopo, filtros, timezone.localdate(), dimensao),
+        qs_compartilhado=filtros.qs(),
+        filtros_qs=filtros.qs(dimensao=dimensao),
+        filtrado=contexto["filtrado"] or bool(dimensao),
+    )
+    return render(request, "painel/mapa.html", contexto)

@@ -33,7 +33,7 @@ def auditoria_lista(request):
         "auditoria/auditoria_lista.html",
         {
             "pagina": pagina_atual,
-            "entradas": selectors.entradas_legiveis(pagina_atual.object_list),
+            "entradas": selectors.entradas_legiveis(pagina_atual.object_list, escopo),
             "filtros": valores,
             "filtrado": any(valores.values()),
             "empresa_id": inteiro(valores["empresa"]),

@@ -170,7 +170,7 @@ def test_administrador_cria_usuario_e_ve_a_senha_uma_vez(client):
     empresa = fabricas.empresa()
     resposta = client.post(
         reverse("contas:usuario_novo"),
-        {"nome": "Bruno Lima", "email": "bruno@exemplo.com", "empresas": [empresa.pk]},
+        {"nome": "Bruno Lima", "email": "bruno@exemplo.com", "todas_areas": [empresa.pk]},
     )
 
     conteudo = resposta.content.decode()

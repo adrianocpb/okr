@@ -3,6 +3,7 @@
 {% block introducao %}Preencha só os KRs que quer atualizar; os demais ficam como estão. Se mudar só o valor, o status atual se mantém, e vice-versa. Cada linha vira um check-in no histórico, em nome do responsável pelo KR e registrado pelo seu usuário.{% endblock %}
 
 {% block filtro_proprio %}
+    {% include "okrs/_filtro_dimensao.html" %}
     <label class="filtros__marcacao">
       <span><input type="checkbox" name="atrasados" value="1"{% if filtros.atrasados == "1" %} checked{% endif %}> Só com check-in atrasado</span>
     </label>

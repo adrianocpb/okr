@@ -6,7 +6,7 @@
   <summary class="objetivo-linha__resumo">
     <span class="objetivo-linha__titulo">{{ objetivo.titulo }}</span>
     <span class="objetivo-linha__meta">
-      <span class="selo selo--neutro">{{ objetivo.empresa.sigla }} · {{ objetivo.ciclo.rotulo }}</span>
+      <span class="selo selo--neutro">{{ objetivo.empresa.sigla }} · {{ objetivo.ciclo.rotulo }}{% if objetivo.area %} · {{ objetivo.area.nome }}{% endif %}</span>
       <span class="texto-suave">Owner: {{ objetivo.owner.nome }} · Sponsor: {{ objetivo.sponsor.nome }}</span>
       <span class="texto-suave">{{ objetivo.krs_lista|length }} KR{{ objetivo.krs_lista|length|pluralize }} · {{ objetivo.iniciativas_lista|length }} iniciativa{{ objetivo.iniciativas_lista|length|pluralize }}</span>
       {% include "okrs/_status.html" %}
@@ -38,7 +38,7 @@
             <tr>
               <td>
                 <a href="{% url 'okrs:kr_detalhe' kr.pk %}"><strong>{{ kr.titulo }}</strong></a>
-                <div class="texto-suave">{{ kr.responsavel.nome }}{% if kr.status != "ativo" %} · {{ kr.get_status_display }}{% endif %}</div>
+                <div class="texto-suave">{% if kr.dimensao %}{{ kr.dimensao.nome }} · {% endif %}{{ kr.responsavel.nome }}{% if kr.status != "ativo" %} · {{ kr.get_status_display }}{% endif %}</div>
               </td>
               <td>
                 {% if kr.situacao.data_ultimo_checkin %}

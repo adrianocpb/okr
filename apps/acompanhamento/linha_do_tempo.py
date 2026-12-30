@@ -13,6 +13,7 @@ from django.urls import reverse
 from apps.acompanhamento.models import AtualizacaoIniciativa
 from apps.acompanhamento.selectors import checkins_do_kr
 from apps.auditoria.selectors import Mudanca, entradas_legiveis, registros_de_objetos
+from apps.core.acesso import EscopoAcesso
 from apps.okrs.models import Objetivo
 
 CATEGORIAS = {
@@ -99,7 +100,7 @@ def _itens_de_atualizacoes(objetivo: Objetivo) -> list[ItemLinhaDoTempo]:
     ]
 
 
-def _itens_de_alteracoes(objetivo: Objetivo) -> list[ItemLinhaDoTempo]:
+def _itens_de_alteracoes(objetivo: Objetivo, escopo: EscopoAcesso | None) -> list[ItemLinhaDoTempo]:
     objetos = [objetivo, *objetivo.krs.all(), *objetivo.iniciativas.all()]
     return [
         ItemLinhaDoTempo(
@@ -111,16 +112,18 @@ def _itens_de_alteracoes(objetivo: Objetivo) -> list[ItemLinhaDoTempo]:
             autor_verificado=entrada.autor_verificado,
             mudancas=entrada.mudancas,
         )
-        for entrada in entradas_legiveis(registros_de_objetos(objetos))
+        for entrada in entradas_legiveis(registros_de_objetos(objetos), escopo)
     ]
 
 
-def linha_do_tempo(objetivo: Objetivo, categoria: str = "") -> list[ItemLinhaDoTempo]:
+def linha_do_tempo(
+    objetivo: Objetivo, categoria: str = "", escopo: EscopoAcesso | None = None
+) -> list[ItemLinhaDoTempo]:
     """Itens do mais recente ao mais antigo, opcionalmente de uma só categoria."""
     fontes = {
         "checkin": _itens_de_checkins,
         "atualizacao": _itens_de_atualizacoes,
-        "alteracao": _itens_de_alteracoes,
+        "alteracao": lambda objetivo: _itens_de_alteracoes(objetivo, escopo),
     }
     escolhidas = [fontes[categoria]] if categoria in fontes else list(fontes.values())
     itens = [item for fonte in escolhidas for item in fonte(objetivo)]

@@ -54,7 +54,7 @@ def test_usuario_pode_ter_varias_empresas_e_tudo_e_auditado_sem_a_senha(a, b):
     historico = historico_do_objeto(usuario)
     assert historico.filter(acao=Acao.VINCULO).count() == 2
     campos = set(historico.get(acao=Acao.CRIACAO).alteracoes)
-    assert campos == {"nome", "email", "is_active", "is_staff"}
+    assert campos == {"nome", "email", "is_active", "is_staff", "ve_todas_empresas"}
 
 
 def test_empresa_e_obrigatoria_para_usuario_comum_e_opcional_para_administrador():
@@ -105,7 +105,7 @@ def test_editar_pela_tela_troca_email_de_login_sem_mexer_na_senha(client, a, b):
 
     resposta = client.post(
         reverse("contas:usuario_editar", args=[usuario.pk]),
-        {**dados, "empresas": [a.pk, b.pk]},
+        {**dados, "todas_areas": [a.pk, b.pk]},
         follow=True,
     )
 
@@ -123,7 +123,7 @@ def test_email_de_outro_usuario_e_recusado_na_edicao(client, a):
 
     resposta = client.post(
         reverse("contas:usuario_editar", args=[usuario.pk]),
-        {"nome": "Outra", "email": "X@exemplo.com", "empresas": [a.pk], "versao": 1},
+        {"nome": "Outra", "email": "X@exemplo.com", "todas_areas": [a.pk], "versao": 1},
     )
 
     assert "Já existe uma conta com este e-mail." in html(resposta)
@@ -199,7 +199,8 @@ def test_colega_ve_o_detalhe_sem_acoes_nem_historico(cliente_anonimo, a):
 def cenarios():
     """Alfa com um registro de cada tipo e Beta com um objetivo próprio."""
     alfa, beta = Cenario("Alfa", "ALF"), Cenario("Beta", "BET")
-    anual = alfa.objetivo(titulo="Segredo anual da Alfa")
+    area = fabricas.area(alfa.empresa, "Segredo área da Alfa")
+    anual = alfa.objetivo(titulo="Segredo anual da Alfa", area=area)
     trimestral = alfa.objetivo(titulo="Segredo trimestral da Alfa", ciclo=alfa.t1)
     vinculo = okrs.vincular(
         objetivo_anual_id=anual.pk,
@@ -235,6 +236,9 @@ def cenarios():
     alfa.pks = {
         "cadastros:empresa": alfa.empresa.pk,
         "cadastros:ciclo": alfa.anual.pk,
+        "cadastros:area": area.pk,
+        "cadastros:dimensao": fabricas.dimensao("Mercado").pk,
+        "empresa_pk": alfa.empresa.pk,
         "acompanhamento:ciclo": alfa.t1.pk,
         "acompanhamento:checkin": checkin.pk,
         "okrs:objetivo": anual.pk,
@@ -287,6 +291,7 @@ def test_listas_e_filtros_nao_mostram_dados_de_outra_empresa(cliente_anonimo, ce
         {"empresa": alfa.empresa.pk},
         {"ciclo": alfa.anual.pk, "status": ""},
         {"ciclo": "todos", "owner": alfa.ana.pk},
+        {"ciclo": "todos", "area": alfa.pks["cadastros:area"]},
     ]
 
     for rota, argumentos in _rotas():

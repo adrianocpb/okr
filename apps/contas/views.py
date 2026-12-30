@@ -159,14 +159,32 @@ def usuario_novo(request):
     if request.GET.get("empresa", "").isdigit():
         inicial["empresas"] = [int(request.GET["empresa"])]
     form = UsuarioForm(request.POST or None, initial=inicial)
+    confirmar = []
     if request.method == "POST" and form.is_valid():
+        confirmar = form.so_empresa_a_confirmar(request.POST.get("so_empresa", ""))
+    if request.method == "POST" and form.is_valid() and not confirmar:
         criado = executar(
             form,
             lambda: services.criar_usuario(**form.dados(), ator=ator_da_requisicao(request)),
         )
         if criado:
             return _mostrar_senha(request, *criado, nova_conta=True)
-    return render(request, "contas/usuario_form.html", {"form": form, "usuario": None})
+    return _tela_do_usuario(request, form, None, confirmar)
+
+
+def _tela_do_usuario(request, form, usuario, confirmar):
+    """`confirmar`: empresas marcadas sem nenhuma área, para o aviso antes de gravar."""
+    return render(
+        request,
+        "contas/usuario_form.html",
+        {
+            "form": form,
+            "usuario": usuario,
+            "acesso": form.acesso_por_empresa(),
+            "confirmar": confirmar,
+            "nome_informado": (form["nome"].value() or "").strip(),
+        },
+    )
 
 
 @somente_administrador
@@ -176,11 +194,17 @@ def usuario_editar(request, pk):
         "nome": usuario.nome,
         "email": usuario.email,
         "administrador": usuario.administrador,
-        "empresas": [e.pk for e in usuario.empresas_visiveis],
+        "ve_todas_empresas": usuario.ve_todas_empresas,
+        "empresas": [v.empresa_id for v in usuario.vinculos_visiveis],
+        "todas_areas": [v.empresa_id for v in usuario.vinculos_visiveis if v.todas_areas],
+        "areas": [a.pk for v in usuario.vinculos_visiveis for a in v.areas.all()],
         "versao": usuario.versao,
     }
     form = UsuarioForm(request.POST or None, initial=inicial, usuario=usuario)
+    confirmar = []
     if request.method == "POST" and form.is_valid():
+        confirmar = form.so_empresa_a_confirmar(request.POST.get("so_empresa", ""))
+    if request.method == "POST" and form.is_valid() and not confirmar:
         atualizado = executar(
             form,
             lambda: services.atualizar_usuario(
@@ -194,7 +218,7 @@ def usuario_editar(request, pk):
         if atualizado:
             messages.success(request, f"Usuário {atualizado.nome} atualizado.")
             return redirect("contas:usuario_detalhe", pk=pk)
-    return render(request, "contas/usuario_form.html", {"form": form, "usuario": usuario})
+    return _tela_do_usuario(request, form, usuario, confirmar)
 
 
 @somente_administrador

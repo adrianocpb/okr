@@ -1,7 +1,8 @@
 from django import forms
 
-from apps.cadastros.models import Ciclo, Empresa
+from apps.cadastros.models import Area, Ciclo, Dimensao, Empresa
 from apps.contas.models import Usuario
+from apps.core.acesso import EscopoAcesso
 from apps.core.formularios import CampoVersao
 from apps.okrs import selectors
 from apps.okrs.models import Iniciativa, Objetivo, ResultadoChave
@@ -11,6 +12,13 @@ class CampoCiclo(forms.ModelChoiceField):
     def label_from_instance(self, ciclo):
         rotulo = f"{ciclo.rotulo} ({ciclo.periodo})"
         return f"{rotulo} — arquivado" if ciclo.arquivado else rotulo
+
+
+class CampoArquivavel(forms.ModelChoiceField):
+    """Área ou dimensão: a arquivada só aparece quando já é a atual do registro."""
+
+    def label_from_instance(self, item):
+        return f"{item.nome} — arquivada" if item.arquivado else item.nome
 
 
 class CampoUsuario(forms.ModelChoiceField):
@@ -24,6 +32,13 @@ class ObjetivoForm(forms.Form):
         label="Descrição", required=False, widget=forms.Textarea(attrs={"rows": 4})
     )
     ciclo = CampoCiclo(label="Ciclo", queryset=Ciclo.objects.none(), empty_label="Selecione…")
+    area = CampoArquivavel(
+        label="Área",
+        queryset=Area.objects.none(),
+        required=False,
+        empty_label="Empresa toda",
+        help_text="As áreas são cadastradas na página da empresa.",
+    )
     owner = CampoUsuario(
         label="Owner",
         queryset=Usuario.objects.none(),
@@ -47,11 +62,26 @@ class ObjetivoForm(forms.Form):
     )
     versao = CampoVersao(required=False)
 
-    def __init__(self, *args, empresa: Empresa, objetivo: Objetivo | None = None, **kwargs):
+    def __init__(
+        self,
+        *args,
+        empresa: Empresa,
+        escopo: EscopoAcesso,
+        objetivo: Objetivo | None = None,
+        **kwargs,
+    ):
         super().__init__(*args, **kwargs)
         self.fields["ciclo"].queryset = selectors.ciclos_para_objetivo(
             empresa, objetivo.ciclo if objetivo else None
         )
+        self.fields["area"].queryset = selectors.areas_para_objetivo(
+            escopo, empresa, objetivo.area if objetivo else None
+        )
+        if not escopo.altera_gerais(empresa.pk) and not (objetivo and objetivo.area is None):
+            # Quem tem acesso só a algumas áreas não cria objetivo da empresa toda.
+            self.fields["area"].required = True
+            self.fields["area"].empty_label = "Selecione…"
+            self.fields["area"].help_text = "Aparecem só as áreas a que você tem acesso."
         usuarios = selectors.usuarios_para_responsabilidade(
             empresa, *((objetivo.owner, objetivo.sponsor) if objetivo else ())
         )
@@ -65,6 +95,7 @@ class ObjetivoForm(forms.Form):
                 "titulo",
                 "descricao",
                 "ciclo",
+                "area",
                 "owner",
                 "sponsor",
                 "status",
@@ -107,6 +138,12 @@ class KRForm(forms.Form):
         queryset=Usuario.objects.none(),
         empty_label="Selecione…",
         help_text="Responsável principal pelo KR.",
+    )
+    dimensao = CampoArquivavel(
+        label="Dimensão",
+        queryset=Dimensao.objects.none(),
+        required=False,
+        empty_label="Sem dimensão",
     )
     tipo_medicao = forms.ChoiceField(
         label="Tipo de medição", choices=TipoKR.choices, widget=forms.RadioSelect
@@ -174,6 +211,7 @@ class KRForm(forms.Form):
         self.fields["responsavel"].queryset = selectors.usuarios_para_responsabilidade(
             objetivo.empresa, kr.responsavel if kr else None
         )
+        self.fields["dimensao"].queryset = selectors.dimensoes_para_kr(kr.dimensao if kr else None)
 
     @staticmethod
     def inicial_de(kr: ResultadoChave) -> dict:
@@ -181,6 +219,7 @@ class KRForm(forms.Form):
             "titulo": kr.titulo,
             "descricao": kr.descricao,
             "responsavel": kr.responsavel_id,
+            "dimensao": kr.dimensao_id,
             "tipo_medicao": kr.tipo_medicao,
             "sentido": kr.regra if kr.tipo_medicao == TipoKR.NUMERICO else "",
             "regra_manutencao": kr.regra if kr.tipo_medicao == TipoKR.MANUTENCAO else "",
@@ -222,6 +261,7 @@ class KRForm(forms.Form):
             "titulo": dados["titulo"],
             "descricao": dados["descricao"],
             "responsavel": dados["responsavel"],
+            "dimensao": dados["dimensao"],
             "tipo_medicao": tipo,
             "regra": regra.get(tipo) or "",
             "unidade": dados["unidade"],
@@ -249,9 +289,9 @@ class VinculoForm(forms.Form):
         label="Objetivo anual", queryset=Objetivo.objects.none(), empty_label="Selecione…"
     )
 
-    def __init__(self, *args, objetivo: Objetivo, **kwargs):
+    def __init__(self, *args, objetivo: Objetivo, escopo: EscopoAcesso, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["objetivo_anual"].queryset = selectors.anuais_vinculaveis(objetivo)
+        self.fields["objetivo_anual"].queryset = selectors.anuais_vinculaveis(escopo, objetivo)
 
 
 class CampoKRs(forms.ModelMultipleChoiceField):

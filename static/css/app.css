@@ -871,3 +871,58 @@ th[aria-sort="descending"] .ordenar::after { content: "↓"; opacity: 1; }
 .info__texto strong { display: block; font-weight: 600; }
 .info:hover .info__texto, .info__botao:focus ~ .info__texto { visibility: visible; opacity: 1; }
 @media (max-width: 640px) { .info__texto { left: -72px; top: 100%; width: 240px; transform: none; } }
+
+/* ---------- Mapa dos OKRs ---------- */
+/* Árvore da esquerda para a direita. As linhas saem da altura do título de cada nó (--mapa-eixo);
+   ":not([hidden])" mantém as pontas certas quando parte dos filhos está oculta. */
+.mapa-niveis { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.mapa-niveis[hidden] { display: none; }
+.mapa-niveis .botao[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.mapa { --mapa-eixo: 26px; --mapa-vao: 44px; overflow-x: auto; padding: var(--space-3) 0; }
+.mapa ul { list-style: none; margin: 0; padding: 0 0 0 var(--mapa-vao); position: relative; }
+.mapa .mapa__raiz { padding: 0; width: max-content; }
+.mapa ul[hidden], .mapa li[hidden] { display: none; }
+.mapa__item { display: flex; align-items: flex-start; position: relative; padding-bottom: var(--space-3); }
+.mapa__raiz > .mapa__item { padding-bottom: var(--space-5); }
+.mapa li > ul::before { content: ""; position: absolute; left: 0; top: var(--mapa-eixo); width: calc(var(--mapa-vao) / 2); border-top: 1px solid var(--border-input); }
+.mapa li > ul > li::before { content: ""; position: absolute; left: calc(var(--mapa-vao) / -2); top: 0; bottom: 0; border-left: 1px solid var(--border-input); }
+.mapa li > ul > li:nth-child(1 of :not([hidden]))::before { top: var(--mapa-eixo); }
+.mapa li > ul > li:nth-last-child(1 of :not([hidden]))::before { bottom: auto; height: var(--mapa-eixo); }
+.mapa li > ul > li:nth-child(1 of :not([hidden])):nth-last-child(1 of :not([hidden]))::before { display: none; }
+.mapa li > ul > li::after { content: ""; position: absolute; left: calc(var(--mapa-vao) / -2); top: var(--mapa-eixo); width: calc(var(--mapa-vao) / 2); border-top: 1px solid var(--border-input); }
+.mapa__no { position: relative; flex: none; display: flex; flex-direction: column; gap: var(--space-1); width: 250px; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); font-size: 14px; line-height: 20px; }
+.mapa__no a { color: var(--text-heading); font-weight: 500; overflow-wrap: anywhere; }
+.mapa__no--empresa { width: auto; min-width: 72px; padding-right: var(--space-5); background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.mapa__no--objetivo { border-color: var(--border-input); background: var(--secondary-subtle); }
+.mapa__no--iniciativa { width: 220px; }
+.mapa__no--contexto { background: none; border-style: dashed; }
+.mapa__tipo, .mapa__meta { color: var(--text-muted); font-size: 12px; line-height: 16px; }
+.mapa__no .progresso { flex-direction: column; align-items: stretch; gap: var(--space-1); min-width: 0; }
+.mapa__no .progresso__trilho { flex: none; width: 100%; }
+.mapa__no .progresso__texto { white-space: normal; font-size: 12px; }
+.mapa__alternar { position: absolute; right: -12px; top: calc(var(--mapa-eixo) - 13px); z-index: 1; min-width: 24px; height: 24px; padding: 0 6px; border: 1px solid var(--border-input); border-radius: var(--radius-pill); background: var(--surface); color: var(--text-heading); font: inherit; font-size: 12px; line-height: 1; cursor: pointer; }
+.mapa__alternar[hidden] { display: none; }
+.mapa__alternar[aria-expanded="false"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+@media (max-width: 700px) {
+  /* No celular, os filhos ficam embaixo do nó, com recuo. */
+  .mapa { --mapa-vao: 24px; }
+  .mapa .mapa__raiz { width: auto; }
+  .mapa__item { flex-direction: column; padding-bottom: var(--space-2); }
+  .mapa__item > ul { width: 100%; padding-top: var(--space-2); }
+  .mapa__no, .mapa__no--iniciativa { width: calc(100% - 14px); }
+  .mapa__no--empresa { width: auto; }
+  .mapa li > ul::before { display: none; }
+  .mapa li > ul > li::before, .mapa li > ul > li:nth-child(1 of :not([hidden]))::before { display: block; top: calc(-1 * var(--space-2)); }
+  .mapa li > ul > li:nth-last-child(1 of :not([hidden]))::before { display: block; height: calc(var(--mapa-eixo) + var(--space-2)); }
+}
+
+/* ---------- Usuário: acesso por empresa e área ---------- */
+.acesso { border: 0; margin: var(--space-4) 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.acesso legend { font-weight: 500; color: var(--text-heading); font-size: 13px; padding: 0; }
+.acesso p { margin: 0; }
+.formulario .acesso label, .formulario .acesso__perfil { display: flex; gap: var(--space-2); align-items: center; font-weight: 400; font-size: 15px; color: var(--text-body); }
+.acesso__empresa { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); }
+.acesso__areas { margin: var(--space-2) 0 0 var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); }
+.confirmacao { max-width: 640px; }
+.confirmacao p { margin: 0 0 var(--space-2); }
+.acesso input[type="checkbox"], .acesso__perfil input[type="checkbox"] { flex-shrink: 0; }

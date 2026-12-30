@@ -6,7 +6,7 @@
       <td>
         <input type="hidden" name="kr" value="{{ linha.kr.pk|unlocalize }}">
         <a href="{% url 'okrs:kr_detalhe' linha.kr.pk %}"><strong>{{ linha.kr.titulo }}</strong></a>
-        <div class="texto-suave">{{ linha.kr.responsavel.nome }} · {{ linha.kr|resumo_medicao }}</div>
+        <div class="texto-suave">{% if linha.kr.dimensao %}{{ linha.kr.dimensao.nome }} · {% endif %}{{ linha.kr.responsavel.nome }} · {{ linha.kr|resumo_medicao }}</div>
         {{ linha.non_field_errors }}
       </td>
       <td>

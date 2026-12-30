@@ -6,7 +6,7 @@
 {% block conteudo %}
   <div class="cabecalho-pagina">
     <h1>Ciclos</h1>
-    <a class="botao botao--primario" href="{% url 'cadastros:ciclo_anual_novo' %}">{% include "_icone.html" with nome="mais" %}Novo ciclo anual</a>
+    {% if pode_criar %}<a class="botao botao--primario" href="{% url 'cadastros:ciclo_anual_novo' %}">{% include "_icone.html" with nome="mais" %}Novo ciclo anual</a>{% endif %}
   </div>
   <p class="introducao">Cada empresa tem seus ciclos anuais; dentro deles, ciclos trimestrais e/ou bimestrais. O número em cada ciclo menor é a quantidade de objetivos nele.</p>
 
@@ -75,7 +75,7 @@
   {% else %}
     <p class="vazio">
       {% if filtrado %}Nenhum ciclo encontrado com esses filtros.
-      {% else %}Nenhum ciclo cadastrado ainda. <a href="{% url 'cadastros:ciclo_anual_novo' %}">Cadastre o primeiro ciclo anual</a>.{% endif %}
+      {% else %}Nenhum ciclo cadastrado ainda.{% if pode_criar %} <a href="{% url 'cadastros:ciclo_anual_novo' %}">Cadastre o primeiro ciclo anual</a>.{% endif %}{% endif %}
     </p>
   {% endif %}
 {% endblock %}

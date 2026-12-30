@@ -1,0 +1,26 @@
+{# Um nó do mapa e os filhos dele (o template inclui a si mesmo). Espera `no` (painel/mapa.py). #}
+<li class="mapa__item" data-tipo="{{ no.tipo }}">
+  <div class="mapa__no mapa__no--{{ no.tipo }}{% if no.contexto %} mapa__no--contexto{% endif %}">
+    {% if no.tipo == "empresa" %}
+      <strong title="{{ no.objeto.nome }}">{{ no.objeto.sigla }}</strong>
+    {% elif no.tipo == "objetivo" %}
+      <span class="mapa__tipo">Objetivo · {{ no.objeto.ciclo.rotulo }}{% if no.objeto.area %} · {{ no.objeto.area.nome }}{% endif %}</span>
+      <a href="{% url 'okrs:objetivo_detalhe' no.objeto.pk %}">{{ no.objeto.titulo }}</a>
+      <span class="mapa__meta">{{ no.objeto.owner.nome }}{% if no.contexto %} · fora dos filtros{% elif no.objeto.status != "ativo" %} · {{ no.objeto.get_status_display }}{% endif %}</span>
+      {% if no.distribuicao.total %}{% include "painel/_barra_distribuicao.html" with distribuicao=no.distribuicao %}{% elif not no.contexto %}<span class="mapa__meta">Sem KRs</span>{% endif %}
+    {% elif no.tipo == "kr" %}
+      <span class="mapa__tipo">KR{% if no.objeto.dimensao %} · {{ no.objeto.dimensao.nome }}{% endif %}</span>
+      <a href="{% url 'okrs:kr_detalhe' no.objeto.pk %}">{{ no.objeto.titulo }}</a>
+      <span class="mapa__meta">{{ no.objeto.responsavel.nome }}</span>
+      {% include "okrs/_progresso.html" with situacao=no.objeto.situacao %}
+      {% if no.objeto.categoria != "sem_checkin" %}<span class="mapa__meta"><span class="ponto situacao-cor--{{ no.objeto.categoria }}"></span> {{ no.objeto.rotulo_categoria }}</span>{% endif %}
+    {% else %}
+      <span class="mapa__tipo">Iniciativa</span>
+      <a href="{% url 'okrs:iniciativa_detalhe' no.objeto.pk %}">{{ no.objeto.titulo }}</a>
+      <span class="mapa__meta">{{ no.objeto.responsavel.nome }}</span>
+      <span>{% include "okrs/_iniciativa_status.html" with iniciativa=no.objeto %}</span>
+    {% endif %}
+    {% if no.filhos %}<button type="button" class="mapa__alternar" data-alternar aria-expanded="true" aria-label="Mostrar ou ocultar o que está ligado a {{ no.objeto }}" hidden>{{ no.filhos|length }}</button>{% endif %}
+  </div>
+  {% if no.filhos %}<ul>{% for no in no.filhos %}{% include "painel/_mapa_no.html" %}{% endfor %}</ul>{% endif %}
+</li>

@@ -13,7 +13,7 @@
   <div class="cabecalho-pagina">
     <h1><span class="texto-suave">KR ·</span> {{ kr.titulo }}</h1>
     <div class="acoes">
-      {% if not objetivo.ciclo.fechado %}<a class="botao botao--primario" href="{% url 'okrs:kr_editar' kr.pk %}">Editar</a>{% endif %}
+      {% if pode_alterar and not objetivo.ciclo.fechado %}<a class="botao botao--primario" href="{% url 'okrs:kr_editar' kr.pk %}">Editar</a>{% endif %}
     </div>
   </div>
 
@@ -82,6 +82,7 @@
     <h2>Dados</h2>
     <dl class="situacao">
       <dt>Objetivo</dt><dd><a href="{% url 'okrs:objetivo_detalhe' objetivo.pk %}">{{ objetivo.titulo }}</a> <span class="texto-suave">({{ objetivo.empresa.sigla }} · {{ objetivo.ciclo.rotulo }})</span></dd>
+      <dt>Dimensão</dt><dd>{% if kr.dimensao %}{{ kr.dimensao.nome }}{% else %}<span class="texto-suave">Sem dimensão</span>{% endif %}</dd>
       <dt>Responsável</dt><dd><a href="{% url 'contas:usuario_detalhe' kr.responsavel.pk %}">{{ kr.responsavel.nome }}</a>{% if kr.responsavel.desativado %} <span class="selo selo--neutro">desativado</span>{% endif %}</dd>
       <dt>Tipo de medição</dt><dd>{{ kr.get_tipo_medicao_display }}</dd>
       <dt>Medição</dt><dd>{{ kr|resumo_medicao }}</dd>
@@ -95,7 +96,7 @@
   <section class="cartao" aria-labelledby="titulo-iniciativas">
     <div class="cabecalho-secao">
       <h2 id="titulo-iniciativas">Iniciativas relacionadas</h2>
-      {% if not objetivo.encerrado and not objetivo.ciclo.fechado %}<a class="botao" href="{% url 'okrs:iniciativa_nova' objetivo.pk %}?kr={{ kr.pk }}">{% include "_icone.html" with nome="mais" %}Nova iniciativa para este KR</a>{% endif %}
+      {% if pode_alterar and not objetivo.encerrado and not objetivo.ciclo.fechado %}<a class="botao" href="{% url 'okrs:iniciativa_nova' objetivo.pk %}?kr={{ kr.pk }}">{% include "_icone.html" with nome="mais" %}Nova iniciativa para este KR</a>{% endif %}
     </div>
     {% if iniciativas %}
       {% include "okrs/_iniciativas_tabela.html" %}
@@ -113,7 +114,7 @@
           {% for marco in marcos %}
             <li class="lista-simples__com-acao">
               <span>{{ marco.ordem }}. {{ marco.descricao }}{% if marco.prazo %} <span class="texto-suave">· prazo {{ marco.prazo|date:"d/m/Y" }}</span>{% endif %}</span>
-              {% if not objetivo.ciclo.fechado %}
+              {% if pode_alterar and not objetivo.ciclo.fechado %}
               <form method="post" action="{% url 'okrs:marco_remover' kr.pk marco.pk %}">
                 {% csrf_token %}
                 <button type="submit" class="botao botao--pequeno">Remover</button>
@@ -123,7 +124,7 @@
           {% endfor %}
         </ol>
       {% endif %}
-      {% if not objetivo.ciclo.fechado %}
+      {% if pode_alterar and not objetivo.ciclo.fechado %}
       <form method="post" action="{% url 'okrs:marco_adicionar' kr.pk %}" class="filtros">
         {% csrf_token %}
         <label>{{ form_marco.descricao.label }} {{ form_marco.descricao }}</label>

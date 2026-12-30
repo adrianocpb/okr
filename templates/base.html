@@ -40,13 +40,16 @@
       <a class="navegacao__item" href="{{ url_painel }}" data-com-filtros{% if request.path == url_painel %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="painel" %}<span class="navegacao__rotulo">Painel</span></a>
       <a class="navegacao__item" href="{% url 'cadastros:ciclo_lista' %}"{% if '/ciclos/' in request.path %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="ciclo" %}<span class="navegacao__rotulo">Ciclos</span></a>
       <a class="navegacao__item" href="{% url 'okrs:objetivo_lista' %}" data-com-filtros{% if '/objetivos/' in request.path %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="alvo" %}<span class="navegacao__rotulo">Objetivos</span></a>
+      {% url 'painel:mapa' as url_mapa %}
       {% url 'acompanhamento:atualizar_krs' as url_atualizar %}
       {% url 'acompanhamento:atualizar_iniciativas' as url_atualizar_iniciativas %}
       <a class="navegacao__item" href="{% url 'painel:kr_lista' %}" data-com-filtros{% if request.path|slice:":5" == "/krs/" and request.path != url_atualizar %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="grafico" %}<span class="navegacao__rotulo">KRs</span></a>
+      <a class="navegacao__item" href="{{ url_mapa }}" data-com-filtros{% if request.path == url_mapa %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="mapa" %}<span class="navegacao__rotulo">Mapa</span></a>
       <a class="navegacao__item" href="{{ url_atualizar }}"{% if request.path == url_atualizar or request.path == url_atualizar_iniciativas %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="atualizar" %}<span class="navegacao__rotulo">Atualizar</span></a>
       <p class="navegacao__grupo">Cadastros</p>
       <a class="navegacao__item" href="{% url 'cadastros:empresa_lista' %}"{% if '/empresas/' in request.path %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="empresa" %}<span class="navegacao__rotulo">Empresas</span></a>
       {% if user.administrador %}
+        <a class="navegacao__item" href="{% url 'cadastros:dimensao_lista' %}"{% if '/dimensoes/' in request.path %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="dimensao" %}<span class="navegacao__rotulo">Dimensões</span></a>
         <a class="navegacao__item" href="{% url 'contas:usuario_lista' %}"{% if '/usuarios/' in request.path %} aria-current="page"{% endif %}>{% include "_icone.html" with nome="pessoas" %}<span class="navegacao__rotulo">Usuários</span></a>
       {% endif %}
       <p class="navegacao__grupo">Sistema</p>

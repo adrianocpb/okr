@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load l10n %}
+
+{% block titulo %}Dimensões{% endblock %}
+
+{% block conteudo %}
+  <div class="cabecalho-pagina">
+    <h1>Dimensões</h1>
+    <a class="botao botao--primario" href="{% url 'cadastros:dimensao_nova' %}">{% include "_icone.html" with nome="mais" %}Nova dimensão</a>
+  </div>
+  <p class="introducao">As dimensões (eixos) classificam os KRs e valem para todas as empresas. Uma dimensão arquivada não pode ser escolhida em novos KRs; os que já a usam continuam com ela.</p>
+
+  <section class="cartao" aria-label="Dimensões cadastradas">
+    {% if dimensoes %}
+      <ul class="lista-simples">
+        {% for dimensao in dimensoes %}
+          <li class="lista-simples__com-acao">
+            <span>
+              {{ dimensao.nome }}
+              <span class="texto-suave">· <a href="{% url 'painel:kr_lista' %}?ciclo=todos&amp;dimensao={{ dimensao.pk|unlocalize }}">{{ dimensao.total_krs }} KR{{ dimensao.total_krs|pluralize }}</a></span>
+              {% if dimensao.arquivado %}<span class="selo selo--neutro">Arquivada</span>{% endif %}
+            </span>
+            <span class="acoes">
+              {% if not dimensao.arquivado %}<a class="botao botao--pequeno" href="{% url 'cadastros:dimensao_editar' dimensao.pk %}">Editar</a>{% endif %}
+              <form method="post" action="{% url 'cadastros:dimensao_alternar' dimensao.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="versao" value="{{ dimensao.versao|unlocalize }}">
+                <button type="submit" class="botao botao--pequeno">{% if dimensao.arquivado %}Reativar{% else %}Arquivar{% endif %}</button>
+              </form>
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="texto-suave">Nenhuma dimensão cadastrada.</p>
+    {% endif %}
+  </section>
+{% endblock %}

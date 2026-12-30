@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block titulo %}{% if dimensao %}Editar dimensão{% else %}Nova dimensão{% endif %}{% endblock %}
+
+{% block conteudo %}
+  <nav class="trilha" aria-label="Trilha"><a href="{% url 'cadastros:dimensao_lista' %}">Dimensões</a></nav>
+  <h1>{% if dimensao %}Editar dimensão{% else %}Nova dimensão{% endif %}</h1>
+  {% if dimensao %}<p class="introducao">O novo nome vale para todos os KRs que já usam esta dimensão.</p>{% endif %}
+
+  <form method="post" class="formulario cartao" novalidate>
+    {% csrf_token %}
+    {{ form }}
+    <div class="acoes">
+      <button type="submit" class="botao botao--primario">Salvar</button>
+      <a class="botao" href="{% url 'cadastros:dimensao_lista' %}">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}

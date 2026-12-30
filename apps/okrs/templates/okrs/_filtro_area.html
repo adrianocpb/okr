@@ -1,0 +1,8 @@
+{% load l10n %}{# Filtro de área. Espera `areas`, `area_atual` e `empresa_id` (sem empresa, o nome leva a sigla). #}
+<label>Área
+  <select name="area">
+    <option value="">Todas</option>
+    <option value="geral"{% if area_atual == "geral" %} selected{% endif %}>Empresa toda</option>
+    {% for area in areas %}<option value="{{ area.pk|unlocalize }}"{% if area.pk == area_atual %} selected{% endif %}>{% if not empresa_id %}{{ area.empresa.sigla }} · {% endif %}{{ area.nome }}{% if area.arquivado %} — arquivada{% endif %}</option>{% endfor %}
+  </select>
+</label>

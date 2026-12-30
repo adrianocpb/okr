@@ -3,7 +3,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
-from apps.cadastros.models import Ciclo, Empresa
+from apps.cadastros.models import Area, Ciclo, Dimensao, Empresa
 from apps.contas.models import Usuario
 from apps.core.models import ModeloBase
 from apps.core.texto import chave_busca, espacos_simples
@@ -42,6 +42,15 @@ class Objetivo(ModeloBase):
     )
     ciclo = models.ForeignKey(
         Ciclo, on_delete=models.PROTECT, related_name="objetivos", verbose_name="ciclo"
+    )
+    # Vazio: o objetivo é da empresa toda. KRs e iniciativas seguem a área do objetivo.
+    area = models.ForeignKey(
+        Area,
+        on_delete=models.PROTECT,
+        related_name="objetivos",
+        verbose_name="área",
+        null=True,
+        blank=True,
     )
     titulo = models.CharField("título", max_length=200)
     descricao = models.TextField("descrição", blank=True)
@@ -103,7 +112,9 @@ class Objetivo(ModeloBase):
         self.chave_titulo = chave_busca(self.titulo)
 
         anterior = (
-            Objetivo.objects.filter(pk=self.pk).values("ciclo_id", "owner_id", "sponsor_id").first()
+            Objetivo.objects.filter(pk=self.pk)
+            .values("ciclo_id", "area_id", "owner_id", "sponsor_id")
+            .first()
             if self.pk
             else None
         ) or {}
@@ -122,6 +133,12 @@ class Objetivo(ModeloBase):
                 ).exists()
             ):
                 erros["ciclo"] = "Remova os vínculos com outros objetivos antes de trocar o ciclo."
+
+        if self.area_id and self.empresa_id:
+            if self.area.empresa_id != self.empresa_id:
+                erros["area"] = "A área deve ser da mesma empresa do objetivo."
+            elif self.area.arquivado and self.area_id != anterior.get("area_id"):
+                erros["area"] = "Área arquivada não pode receber objetivos."
 
         # Responsáveis: só usuários ativos e vinculados à empresa (Q-02b). A regra vale
         # ao atribuir; uma atribuição já existente não é invalidada depois.
@@ -238,6 +255,14 @@ class ResultadoChave(ModeloBase):
         related_name="krs_como_responsavel",
         verbose_name="responsável",
     )
+    dimensao = models.ForeignKey(
+        Dimensao,
+        on_delete=models.PROTECT,
+        related_name="krs",
+        verbose_name="dimensão",
+        null=True,
+        blank=True,
+    )
     tipo_medicao = models.CharField("tipo de medição", max_length=12, choices=TipoMedicao.choices)
     regra = models.CharField("regra de evolução", max_length=15, choices=Regra.choices, blank=True)
     unidade = models.CharField("unidade", max_length=30, blank=True)
@@ -314,7 +339,7 @@ class ResultadoChave(ModeloBase):
         erros = {}
         anterior = (
             ResultadoChave.objects.filter(pk=self.pk)
-            .values("responsavel_id", "tipo_medicao")
+            .values("responsavel_id", "dimensao_id", "tipo_medicao")
             .first()
             if self.pk
             else None
@@ -330,6 +355,9 @@ class ResultadoChave(ModeloBase):
             )
             if problema:
                 erros["responsavel"] = problema
+        if self.dimensao_id and self.dimensao_id != anterior.get("dimensao_id"):
+            if self.dimensao.arquivado:
+                erros["dimensao"] = "Dimensão arquivada não pode receber KRs."
 
         if self.tipo_medicao in self.CAMPOS_POR_TIPO:
             try:

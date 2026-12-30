@@ -32,13 +32,15 @@
       {% elif not ciclo.arquivado %}
         {% if not ciclo.empresa.arquivado %}<a class="botao botao--primario" href="{% url 'okrs:objetivo_novo' %}?empresa={{ ciclo.empresa.pk }}&amp;ciclo={{ ciclo.pk }}">{% include "_icone.html" with nome="mais" %}Novo objetivo {% if ciclo.eh_subciclo %}do {{ ciclo.sigla_subciclo }}{% else %}anual{% endif %}</a>{% endif %}
         {% if pode_encerrar %}<a class="botao" href="{% url 'acompanhamento:ciclo_encerrar' ciclo.pk %}">Encerrar com nota</a>{% endif %}
+        {% if gerencia %}
         <a class="botao" href="{% url 'cadastros:ciclo_editar' ciclo.pk %}">Editar</a>
         <form method="post" action="{% url 'cadastros:ciclo_arquivar' ciclo.pk %}">
           {% csrf_token %}
           <input type="hidden" name="versao" value="{{ ciclo.versao }}">
           <button type="submit" class="botao">Arquivar</button>
         </form>
-      {% else %}
+        {% endif %}
+      {% elif gerencia %}
         <form method="post" action="{% url 'cadastros:ciclo_reativar' ciclo.pk %}">
           {% csrf_token %}
           <input type="hidden" name="versao" value="{{ ciclo.versao }}">
@@ -90,7 +92,7 @@
     <section class="cartao" aria-labelledby="titulo-subciclos">
       <div class="cabecalho-secao">
         <h2 id="titulo-subciclos">Ciclos menores</h2>
-        {% if not ciclo.arquivado and not ciclo.fechado %}
+        {% if gerencia and not ciclo.arquivado and not ciclo.fechado %}
           <div class="acoes">
             {% if aba == "tri" and faltam_trimestres %}
               {% if pode_gerar %}
@@ -128,7 +130,7 @@
       {% else %}
         <p class="texto-suave">
           {% if aba == "tri" %}Este ciclo ainda não foi dividido em trimestres.{% else %}Este ciclo ainda não foi dividido em bimestres.{% endif %}
-          {% if not ciclo.arquivado %}
+          {% if gerencia and not ciclo.arquivado %}
             {% if aba == "tri" and pode_gerar or aba == "bi" and pode_gerar_bimestres %}Use o botão "Dividir" acima.
             {% else %}Como este ciclo não começa no dia 1 ou não dura exatamente 12 meses, a divisão automática não está disponível.{% endif %}
           {% endif %}
