@@ -17,6 +17,7 @@ from apps.core.views_apoio import executar as _executar
 from apps.core.views_apoio import filtros as _filtros
 from apps.core.views_apoio import pagina as _pagina
 from apps.okrs import selectors as okrs_selectors
+from apps.okrs.models import VinculoObjetivo
 
 
 def _inteiro(valor: str) -> int | None:
@@ -29,11 +30,12 @@ def ciclo_lista(request):
     filtros, filtros_qs = _filtros(request, "empresa", "ano", "situacao", "arquivados")
     situacao = filtros["situacao"] if filtros["situacao"] in selectors.SITUACOES_CICLO else ""
     arquivados = filtros["arquivados"] == "1"
-    subciclos = _com_contagem(Ciclo.objects.all()).order_by("data_inicio", "tipo")
+    subciclos = _com_contagem(escopo, Ciclo.objects.all()).order_by("data_inicio", "tipo")
     if not arquivados:
         subciclos = subciclos.filter(arquivado_em__isnull=True)
     anuais = (
         _com_contagem(
+            escopo,
             selectors.listar_ciclos(
                 escopo,
                 empresa_id=_inteiro(filtros["empresa"]),
@@ -41,7 +43,7 @@ def ciclo_lista(request):
                 tipo=Ciclo.Tipo.ANUAL,
                 situacao=situacao,
                 incluir_arquivados=arquivados,
-            )
+            ),
         )
         .select_related("empresa")
         .prefetch_related(Prefetch("subciclos", queryset=subciclos, to_attr="subciclos_lista"))
@@ -65,6 +67,7 @@ def ciclo_lista(request):
             "anos": selectors.anos_com_ciclos(escopo),
             "situacoes": selectors.SITUACOES_CICLO,
             "filtros_qs": filtros_qs,
+            "pode_criar": selectors.empresas_para_ciclo(escopo).exists() or escopo.irrestrito,
         },
     )
 
@@ -72,10 +75,11 @@ def ciclo_lista(request):
 ABAS_SUBCICLO = {"tri": Ciclo.Tipo.TRIMESTRAL, "bi": Ciclo.Tipo.BIMESTRAL}
 
 
-def _com_contagem(subciclos):
-    return subciclos.annotate(
-        total_objetivos=Count("objetivos", filter=~Q(objetivos__status="cancelado"))
-    )
+def _com_contagem(escopo, ciclos):
+    contam = ~Q(objetivos__status="cancelado")
+    if escopo.parciais:
+        contam &= Q(objetivos__in=okrs_selectors.listar_objetivos(escopo).order_by().values("pk"))
+    return ciclos.annotate(total_objetivos=Count("objetivos", filter=contam))
 
 
 def ciclo_detalhe(request, pk):
@@ -83,17 +87,23 @@ def ciclo_detalhe(request, pk):
     ciclo = selectors.obter_ciclo(escopo, pk)
     objetivos = list(okrs_selectors.listar_objetivos(escopo, ciclo_id=ciclo.pk))
     okrs_selectors.detalhar_objetivos(objetivos)
+    gerencia = escopo.ve_empresa_inteira(ciclo.empresa_id)
     contexto = {
         "ciclo": ciclo,
+        "gerencia": gerencia,
         "objetivos": objetivos,
         "historico": historico_legivel(ciclo),
-        "pode_encerrar": not encerramento.motivo_para_nao_encerrar(ciclo),
+        "pode_encerrar": gerencia and not encerramento.motivo_para_nao_encerrar(ciclo),
         "ciclo_anterior": encerramento.ciclo_anterior_encerrado(ciclo),
     }
     if ciclo.tipo == Ciclo.Tipo.ANUAL:
-        okrs_selectors.marcar_desdobramento(objetivos)
-        trimestres = list(_com_contagem(selectors.subciclos_do_ciclo(ciclo, Ciclo.Tipo.TRIMESTRAL)))
-        bimestres = list(_com_contagem(selectors.subciclos_do_ciclo(ciclo, Ciclo.Tipo.BIMESTRAL)))
+        okrs_selectors.marcar_desdobramento(escopo, objetivos)
+        trimestres = list(
+            _com_contagem(escopo, selectors.subciclos_do_ciclo(ciclo, Ciclo.Tipo.TRIMESTRAL))
+        )
+        bimestres = list(
+            _com_contagem(escopo, selectors.subciclos_do_ciclo(ciclo, Ciclo.Tipo.BIMESTRAL))
+        )
         aba = request.GET.get("sub", "")
         if aba not in ABAS_SUBCICLO:
             aba = "bi" if bimestres and not trimestres else "tri"
@@ -111,7 +121,7 @@ def ciclo_detalhe(request, pk):
             pode_gerar_bimestres=regular and len(ativos_bi) < 6,
         )
     else:
-        okrs_selectors.marcar_contribuicoes(objetivos)
+        okrs_selectors.marcar_contribuicoes(escopo, objetivos)
         anual = ciclo.ciclo_anual
         irmaos = list(
             selectors.subciclos_do_ciclo(anual, ciclo.tipo).filter(arquivado_em__isnull=True)
@@ -125,9 +135,13 @@ def ciclo_detalhe(request, pk):
             data_inicio__lte=ciclo.data_fim,
             data_fim__gte=ciclo.data_inicio,
         )
-        desdobrados = {
-            anual_obj.pk for objetivo in objetivos for anual_obj in objetivo.contribui_lista
-        }
+        # Todos os vínculos, e não só os visíveis: um objetivo desdobrado em outra área
+        # não está "sem desdobramento".
+        desdobrados = set(
+            VinculoObjetivo.objects.filter(objetivo_trimestral__ciclo=ciclo).values_list(
+                "objetivo_anual_id", flat=True
+            )
+        )
         sem_desdobramento = [
             objetivo
             for objetivo in okrs_selectors.listar_objetivos(escopo, ciclo_id=anual.pk)
@@ -184,6 +198,7 @@ def ciclo_anual_novo(request):
 def ciclo_trimestre_novo(request, pk):
     escopo = escopo_da_requisicao(request)
     anual = selectors.obter_ciclo(escopo, pk)
+    services.exigir_empresa_inteira(escopo, anual.empresa_id)
     if anual.tipo != Ciclo.Tipo.ANUAL:
         raise ErroDeNegocio("Trimestres só podem ser criados em ciclos anuais.")
     inicial = {}
@@ -220,6 +235,7 @@ def ciclo_trimestre_novo(request, pk):
 def ciclo_editar(request, pk):
     escopo = escopo_da_requisicao(request)
     ciclo = selectors.obter_ciclo(escopo, pk)
+    services.exigir_empresa_inteira(escopo, ciclo.empresa_id)
     inicial = {
         "ano": ciclo.ano,
         "trimestre": ciclo.trimestre,

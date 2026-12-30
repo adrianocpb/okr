@@ -66,10 +66,42 @@
     {% endif %}
   </section>
 
+  <section class="cartao" id="areas" aria-labelledby="titulo-areas">
+    <div class="cabecalho-secao">
+      <h2 id="titulo-areas">Áreas</h2>
+      {% if user.administrador and not empresa.arquivado %}<a class="botao" href="{% url 'cadastros:area_nova' empresa.pk %}">{% include "_icone.html" with nome="mais" %}Nova área</a>{% endif %}
+    </div>
+    {% if areas %}
+      <ul class="lista-simples">
+        {% for area in areas %}
+          <li class="lista-simples__com-acao">
+            <span>
+              {{ area.nome }}
+              <span class="texto-suave">· <a href="{% url 'okrs:objetivo_lista' %}?empresa={{ empresa.pk }}&amp;area={{ area.pk }}">{{ area.total_objetivos }} objetivo{{ area.total_objetivos|pluralize }}</a></span>
+              {% if area.arquivado %}<span class="selo selo--neutro">Arquivada</span>{% endif %}
+            </span>
+            {% if user.administrador %}
+              <span class="acoes">
+                {% if not area.arquivado %}<a class="botao botao--pequeno" href="{% url 'cadastros:area_editar' area.pk %}">Editar</a>{% endif %}
+                <form method="post" action="{% url 'cadastros:area_alternar' area.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="versao" value="{{ area.versao }}">
+                  <button type="submit" class="botao botao--pequeno">{% if area.arquivado %}Reativar{% else %}Arquivar{% endif %}</button>
+                </form>
+              </span>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="texto-suave">Nenhuma área cadastrada. As áreas separam os objetivos da empresa, por exemplo Comercial ou TI.</p>
+    {% endif %}
+  </section>
+
   <section class="cartao" aria-labelledby="titulo-ciclos">
     <div class="cabecalho-secao">
       <h2 id="titulo-ciclos">Ciclos</h2>
-      {% if not empresa.arquivado %}<a class="botao" href="{% url 'cadastros:ciclo_anual_novo' %}?empresa={{ empresa.pk }}">{% include "_icone.html" with nome="mais" %}Novo ciclo anual</a>{% endif %}
+      {% if gerencia_ciclos and not empresa.arquivado %}<a class="botao" href="{% url 'cadastros:ciclo_anual_novo' %}?empresa={{ empresa.pk }}">{% include "_icone.html" with nome="mais" %}Novo ciclo anual</a>{% endif %}
     </div>
     {% if ciclos %}
       <table class="tabela tabela--compacta">

@@ -42,11 +42,11 @@
       <dt>E-mail</dt><dd>{{ usuario.email|default:"—" }}</dd>
       <dt>Empresas</dt>
       <dd>
-        {% for empresa in usuario.empresas_visiveis %}
-          <a href="{% url 'cadastros:empresa_detalhe' empresa.pk %}" class="selo selo--neutro" title="{{ empresa.nome }}">{{ empresa.sigla }}</a>
+        {% for vinculo in usuario.vinculos_visiveis %}
+          <div><a href="{% url 'cadastros:empresa_detalhe' vinculo.empresa.pk %}" class="selo selo--neutro" title="{{ vinculo.empresa.nome }}">{{ vinculo.empresa.sigla }}</a>{% if user.administrador and not usuario.ve_tudo %} <span class="texto-suave">{{ vinculo.acesso }}</span>{% endif %}</div>
         {% empty %}—{% endfor %}
       </dd>
-      <dt>Perfil</dt><dd>{% if usuario.administrador %}Administrador (vê todas as empresas){% else %}Usuário{% endif %}</dd>
+      <dt>Perfil</dt><dd>{% if usuario.administrador %}Administrador (vê todas as empresas){% elif usuario.ve_todas_empresas %}Usuário (vê todas as empresas){% else %}Usuário{% endif %}</dd>
       {% if user.administrador %}
         <dt>Cadastrado em</dt><dd>{{ usuario.criado_em|date:"d/m/Y H:i" }}</dd>
         <dt>Último acesso</dt><dd>{% if usuario.last_login %}{{ usuario.last_login|date:"d/m/Y H:i" }}{% else %}Ainda não acessou{% endif %}</dd>

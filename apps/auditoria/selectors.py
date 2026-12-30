@@ -28,6 +28,7 @@ ROTULOS_ESPECIAIS = {
     "iniciativas": "Iniciativas",
     "is_active": "Ativo",
     "is_staff": "Administrador",
+    "acesso": "Acesso",
     "email": "E-mail",
 }
 DATA_ISO = re.compile(r"^\d{4}-\d{2}-\d{2}")
@@ -167,9 +168,32 @@ def _url_do_objeto(tipo: ContentType, objeto_id: int) -> str:
         return ""
 
 
-def entradas_legiveis(registros) -> list[EntradaHistorico]:
-    """Converte registros de auditoria (de qualquer tipo de objeto) em texto legível."""
+CAMPOS_DE_VINCULO = {"objetivo_anual", "objetivo_trimestral"}
+
+
+def _objetivos_que_pode_citar(escopo: EscopoAcesso | None) -> set[str] | None:
+    """Objetivos vinculados, como a auditoria os descreve, que o escopo vê. None = todos."""
+    if escopo is None or not escopo.parciais:
+        return None
+    # Importação local: o módulo de OKRs depende da auditoria.
+    from apps.okrs.selectors import listar_objetivos
+
+    return {f"{o.titulo} ({o.ciclo.rotulo})" for o in listar_objetivos(escopo)}
+
+
+def entradas_legiveis(registros, escopo: EscopoAcesso | None = None) -> list[EntradaHistorico]:
+    """Converte registros de auditoria (de qualquer tipo de objeto) em texto legível.
+
+    Com `escopo`, o título de um objetivo vinculado que ele não vê não aparece.
+    """
     tradutores: dict = {}
+    citaveis = _objetivos_que_pode_citar(escopo)
+
+    def texto(traduzir, campo, valor):
+        if valor and citaveis is not None and campo in CAMPOS_DE_VINCULO and valor not in citaveis:
+            return "Objetivo de outra área"
+        return traduzir(campo, valor)
+
     entradas = []
     for registro in registros:
         tipo = registro.tipo_conteudo
@@ -178,8 +202,8 @@ def entradas_legiveis(registros) -> list[EntradaHistorico]:
         mudancas = [
             Mudanca(
                 campo=_rotulo(modelo, campo),
-                antes=traduzir(campo, valores.get("antes")),
-                depois=traduzir(campo, valores.get("depois")),
+                antes=texto(traduzir, campo, valores.get("antes")),
+                depois=texto(traduzir, campo, valores.get("depois")),
             )
             for campo, valores in registro.alteracoes.items()
         ]
@@ -203,8 +227,11 @@ def entradas_legiveis(registros) -> list[EntradaHistorico]:
     return entradas
 
 
-def historico_legivel(objeto: models.Model) -> list[EntradaHistorico]:
-    return entradas_legiveis(historico_do_objeto(objeto).select_related("usuario", "tipo_conteudo"))
+def historico_legivel(
+    objeto: models.Model, escopo: EscopoAcesso | None = None
+) -> list[EntradaHistorico]:
+    registros = historico_do_objeto(objeto).select_related("usuario", "tipo_conteudo")
+    return entradas_legiveis(registros, escopo)
 
 
 # --------------------------------------------------------------- auditoria
@@ -214,6 +241,8 @@ TIPOS_AUDITADOS = {
     "usuario": ("contas", "usuario"),
     # Cadastro unido ao de usuários; os registros antigos continuam consultáveis.
     "pessoa": ("cadastros", "pessoa"),
+    "area": ("cadastros", "area"),
+    "dimensao": ("cadastros", "dimensao"),
     "ciclo": ("cadastros", "ciclo"),
     "objetivo": ("okrs", "objetivo"),
     "kr": ("okrs", "resultadochave"),
@@ -223,11 +252,35 @@ ROTULOS_TIPOS = {
     "empresa": "Empresas",
     "usuario": "Usuários",
     "pessoa": "Pessoas (cadastro antigo)",
+    "area": "Áreas",
+    "dimensao": "Dimensões",
     "ciclo": "Ciclos",
     "objetivo": "Objetivos",
     "kr": "KRs",
     "iniciativa": "Iniciativas",
 }
+
+
+def _so_do_escopo_parcial(registros, escopo: EscopoAcesso):
+    """Nas empresas de acesso parcial, tira os registros de áreas e OKRs que não se veem.
+    Objetivos excluídos também saem: não há mais como saber de que área eram."""
+    from apps.cadastros.selectors import listar_areas
+    from apps.okrs.models import Iniciativa, Objetivo, ResultadoChave
+    from apps.okrs.selectors import restringir
+
+    visiveis = {
+        "area": listar_areas(escopo),
+        "objetivo": restringir(Objetivo.objects.all(), escopo),
+        "kr": restringir(ResultadoChave.objects.all(), escopo, "objetivo"),
+        "iniciativa": restringir(Iniciativa.objects.all(), escopo, "objetivo"),
+    }
+    ocultos = Q(pk__in=[])
+    for tipo, itens in visiveis.items():
+        app, modelo = TIPOS_AUDITADOS[tipo]
+        ocultos |= Q(tipo_conteudo__app_label=app, tipo_conteudo__model=modelo) & ~Q(
+            objeto_id__in=itens.values("pk")
+        )
+    return registros.exclude(ocultos & Q(empresa_id__in=escopo.parciais))
 
 
 def listar_auditoria(
@@ -242,11 +295,15 @@ def listar_auditoria(
     """Registros de alteração estrutural, filtrados e limitados pelo escopo.
 
     Com escopo restrito, só aparecem registros das empresas permitidas (alterações
-    de dados pessoais sem empresa ficam visíveis apenas para acesso total).
+    de dados pessoais sem empresa ficam visíveis apenas para administradores).
     """
     registros = RegistroAlteracao.objects.select_related("usuario", "tipo_conteudo")
     if not escopo.irrestrito:
         registros = registros.filter(empresa_id__in=escopo.empresas_ids)
+    elif not escopo.administrador:
+        registros = registros.exclude(empresa_id__isnull=True)
+    if escopo.parciais:
+        registros = _so_do_escopo_parcial(registros, escopo)
     if tipo in TIPOS_AUDITADOS:
         app, modelo = TIPOS_AUDITADOS[tipo]
         registros = registros.filter(tipo_conteudo__app_label=app, tipo_conteudo__model=modelo)

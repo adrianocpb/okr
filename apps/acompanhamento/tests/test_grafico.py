@@ -172,7 +172,7 @@ def test_desdobramento_trimestral_lado_a_lado_sem_valor_combinado(alfa):
     )
     checkin(kr_t1, date(2026, 3, 1), "125", confirmar_ciclo_encerrado=True)  # T1 já encerrou
 
-    colunas = okrs_selectors.desdobramento_trimestral(anual)
+    colunas = okrs_selectors.desdobramento_trimestral(TODAS, anual)
 
     assert [c["rotulo"] for c in colunas] == [
         "1º trimestre",
@@ -184,7 +184,7 @@ def test_desdobramento_trimestral_lado_a_lado_sem_valor_combinado(alfa):
     [kr] = colunas[0]["objetivos"][0].krs_lista
     assert kr.situacao.texto == "50% · R$ 125"
     assert all(set(c) == {"rotulo", "ciclo", "objetivos"} for c in colunas)  # nada agregado
-    assert okrs_selectors.desdobramento_trimestral(t1) == []  # só para objetivos anuais
+    assert okrs_selectors.desdobramento_trimestral(TODAS, t1) == []  # só para objetivos anuais
 
 
 def test_tela_do_objetivo_anual_mostra_desdobramento(client, alfa):

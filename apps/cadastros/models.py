@@ -54,6 +54,68 @@ class Empresa(ModeloArquivavel):
         super().validate_unique(exclude={*(exclude or ()), "chave_nome"})
 
 
+class Area(ModeloArquivavel):
+    """Área (setor) de uma empresa, usada para separar os objetivos dela.
+
+    Não limita o acesso: quem vê a empresa vê todas as áreas.
+    """
+
+    empresa = models.ForeignKey(
+        Empresa, on_delete=models.PROTECT, related_name="areas", verbose_name="empresa"
+    )
+    nome = models.CharField("nome", max_length=60)
+    chave_nome = models.CharField(max_length=60, editable=False)
+
+    campos_nao_auditados = frozenset({"chave_nome"})
+
+    class Meta:
+        verbose_name = "área"
+        verbose_name_plural = "áreas"
+        ordering = ["empresa__sigla", "chave_nome"]
+        constraints = [
+            models.UniqueConstraint(fields=["empresa", "chave_nome"], name="area_unica_na_empresa")
+        ]
+
+    def __str__(self):
+        return self.nome
+
+    def clean(self):
+        self.nome = espacos_simples(self.nome)
+        self.chave_nome = chave_busca(self.nome)
+        iguais = Area.objects.filter(empresa_id=self.empresa_id, chave_nome=self.chave_nome)
+        if self.chave_nome and iguais.exclude(pk=self.pk).exists():
+            raise ValidationError({"nome": "Esta empresa já tem uma área com este nome."})
+
+
+class Dimensao(ModeloArquivavel):
+    """Dimensão (eixo) dos KRs, como Financeiro ou Pessoas. Vale para todas as empresas."""
+
+    nome = models.CharField("nome", max_length=40)
+    chave_nome = models.CharField(
+        max_length=40,
+        unique=True,
+        editable=False,
+        error_messages={"unique": "Já existe uma dimensão com este nome."},
+    )
+
+    campos_nao_auditados = frozenset({"chave_nome"})
+
+    class Meta:
+        verbose_name = "dimensão"
+        verbose_name_plural = "dimensões"
+        ordering = ["chave_nome"]
+
+    def __str__(self):
+        return self.nome
+
+    def clean(self):
+        self.nome = espacos_simples(self.nome)
+        self.chave_nome = chave_busca(self.nome)
+        iguais = Dimensao.objects.filter(chave_nome=self.chave_nome)
+        if self.chave_nome and iguais.exclude(pk=self.pk).exists():
+            raise ValidationError({"nome": "Já existe uma dimensão com este nome."})
+
+
 class Ciclo(ModeloArquivavel):
     """Ciclo de OKRs de uma empresa (Q-03: cada empresa tem os seus).
 

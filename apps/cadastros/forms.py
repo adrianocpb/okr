@@ -16,6 +16,16 @@ class EmpresaForm(forms.Form):
     versao = CampoVersao(required=False)
 
 
+class AreaForm(forms.Form):
+    nome = forms.CharField(label="Nome da área", max_length=60)
+    versao = CampoVersao(required=False)
+
+
+class DimensaoForm(forms.Form):
+    nome = forms.CharField(label="Nome da dimensão", max_length=40)
+    versao = CampoVersao(required=False)
+
+
 class CampoData(forms.DateField):
     """Data com seletor nativo do navegador (envia AAAA-MM-DD, aceito pelo Django)."""
 
@@ -48,7 +58,7 @@ class CicloAnualForm(forms.Form):
 
     def __init__(self, *args, escopo: EscopoAcesso, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["empresa"].queryset = selectors.empresas_para_vinculo(escopo).order_by("sigla")
+        self.fields["empresa"].queryset = selectors.empresas_para_ciclo(escopo).order_by("sigla")
 
 
 class TrimestreForm(forms.Form):

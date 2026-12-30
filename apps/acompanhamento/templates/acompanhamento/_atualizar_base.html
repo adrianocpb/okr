@@ -21,6 +21,7 @@
         {% for empresa in empresas %}<option value="{{ empresa.pk|unlocalize }}"{% if empresa.pk == empresa_id %} selected{% endif %}>{{ empresa.sigla }}</option>{% endfor %}
       </select>
     </label>
+    {% include "okrs/_filtro_area.html" %}
     <label>Owner do objetivo
       <select name="owner">
         <option value="">Todos</option>
@@ -52,7 +53,7 @@
       {% for grupo in grupos %}
         <section class="cartao lote__objetivo" aria-labelledby="objetivo-{{ grupo.grouper.pk }}">
           <h2 id="objetivo-{{ grupo.grouper.pk }}"><a href="{% url 'okrs:objetivo_detalhe' grupo.grouper.pk %}">{{ grupo.grouper.titulo }}</a></h2>
-          <p class="texto-suave"><span class="selo selo--neutro">{{ grupo.grouper.empresa.sigla }} · {{ grupo.grouper.ciclo.rotulo }}</span> Owner: {{ grupo.grouper.owner.nome }}</p>
+          <p class="texto-suave"><span class="selo selo--neutro">{{ grupo.grouper.empresa.sigla }} · {{ grupo.grouper.ciclo.rotulo }}{% if grupo.grouper.area %} · {{ grupo.grouper.area.nome }}{% endif %}</span> Owner: {{ grupo.grouper.owner.nome }}</p>
           <div class="tabela-rolagem">
             <table class="tabela tabela--compacta tabela--lote tabela--lote-{{ aba }}">
               {% if aba == "krs" %}{% include "acompanhamento/_linhas_krs.html" with linhas=grupo.list %}{% else %}{% include "acompanhamento/_linhas_iniciativas.html" with linhas=grupo.list %}{% endif %}

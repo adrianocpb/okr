@@ -192,7 +192,7 @@ def test_vincular_trimestral_a_varios_anuais_e_auditar_nos_dois(alfa):
             escopo=TODAS,
         )
 
-    vinculos = selectors.vinculos_do_objetivo(trimestral)
+    vinculos = selectors.vinculos_do_objetivo(TODAS, trimestral)
     assert {v.objetivo_anual.titulo for v in vinculos["anuais"]} == {"Anual A", "Anual B"}
     assert historico_do_objeto(anual_a).filter(acao=Acao.VINCULO).exists()
     assert historico_do_objeto(trimestral).filter(acao=Acao.VINCULO).count() == 2
@@ -295,8 +295,8 @@ def test_anuais_vinculaveis_exclui_ja_vinculados_e_cancelados(alfa):
         escopo=TODAS,
     )
 
-    assert list(selectors.anuais_vinculaveis(trimestral)) == [disponivel]
-    assert not selectors.anuais_vinculaveis(disponivel).exists()  # anual não vincula
+    assert list(selectors.anuais_vinculaveis(TODAS, trimestral)) == [disponivel]
+    assert not selectors.anuais_vinculaveis(TODAS, disponivel).exists()  # anual não vincula
 
 
 # --------------------------------------------------------------- consulta

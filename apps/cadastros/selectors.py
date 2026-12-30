@@ -2,10 +2,10 @@
 
 from datetime import date
 
-from django.db.models import Count, Q, QuerySet
+from django.db.models import Count, F, Q, QuerySet
 from django.utils import timezone
 
-from apps.cadastros.models import Ciclo, Empresa
+from apps.cadastros.models import Area, Ciclo, Dimensao, Empresa
 from apps.core.acesso import EscopoAcesso
 from apps.core.erros import AcessoNegado
 from apps.core.texto import chave_busca
@@ -50,9 +50,45 @@ def obter_empresa(escopo: EscopoAcesso, empresa_id: int) -> Empresa:
         raise AcessoNegado() from exc
 
 
+def listar_areas(escopo: EscopoAcesso, empresa_id: int | None = None) -> QuerySet:
+    """Áreas que o escopo vê, com `total_objetivos`; as arquivadas vêm por último."""
+    areas = escopo.filtrar(Area.objects.select_related("empresa"), "empresa_id")
+    if escopo.parciais:
+        areas = areas.filter(~Q(empresa__in=escopo.parciais) | Q(pk__in=escopo.areas_ids))
+    if empresa_id:
+        areas = areas.filter(empresa_id=empresa_id)
+    return areas.annotate(total_objetivos=Count("objetivos")).order_by(
+        "empresa__sigla", F("arquivado_em").asc(nulls_first=True), "chave_nome"
+    )
+
+
+def obter_area(escopo: EscopoAcesso, area_id: int) -> Area:
+    try:
+        return listar_areas(escopo).get(pk=area_id)
+    except Area.DoesNotExist as exc:
+        raise AcessoNegado() from exc
+
+
+def listar_dimensoes() -> QuerySet:
+    """Dimensões do grupo; as arquivadas vêm por último. Os nomes não são dados de empresa."""
+    return Dimensao.objects.order_by(F("arquivado_em").asc(nulls_first=True), "chave_nome")
+
+
+def obter_dimensao(dimensao_id: int) -> Dimensao:
+    try:
+        return Dimensao.objects.get(pk=dimensao_id)
+    except Dimensao.DoesNotExist as exc:
+        raise AcessoNegado() from exc
+
+
 def empresas_para_vinculo(escopo: EscopoAcesso) -> QuerySet:
-    """Empresas que podem receber novos ciclos: ativas e dentro do escopo."""
+    """Empresas que podem receber novos objetivos: ativas e dentro do escopo."""
     return _filtrar_situacao(_empresas_visiveis(escopo), "ativas")
+
+
+def empresas_para_ciclo(escopo: EscopoAcesso) -> QuerySet:
+    """Empresas em que se podem criar ciclos: as ativas de que se veem todas as áreas."""
+    return empresas_para_vinculo(escopo).exclude(pk__in=escopo.parciais)
 
 
 # ------------------------------------------------------------------ ciclos

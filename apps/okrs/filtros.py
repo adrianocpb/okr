@@ -24,6 +24,7 @@ TODOS = "todos"
 class Filtros:
     empresa_id: int | None = None
     ciclo: int | str = HOJE  # pk do ciclo, HOJE (em andamento) ou TODOS
+    area: int | str | None = None  # pk da área ou AREA_GERAL (empresa toda)
     owner_id: int | None = None
     status: str = Objetivo.Status.ATIVO  # status do objetivo ou TODOS
 
@@ -37,18 +38,23 @@ class Filtros:
         valores = {
             "empresa": self.empresa_id,
             "ciclo": self.ciclo,
+            "area": self.area,
             "owner": self.owner_id,
             "status": str(self.status),
             **extras,
         }
         return urlencode({nome: valor for nome, valor in valores.items() if valor})
 
-    def objetivos(self, escopo: EscopoAcesso, hoje: date, busca: str = ""):
+    def objetivos(
+        self, escopo: EscopoAcesso, hoje: date, busca: str = "", com_subciclos: bool = False
+    ):
         return selectors.listar_objetivos(
             escopo,
             empresa_id=self.empresa_id,
             ciclo_id=self.ciclo_id,
+            com_subciclos=com_subciclos,
             em_andamento_em=hoje if self.ciclo == HOJE else None,
+            area=self.area,
             owner_id=self.owner_id,
             status="" if self.status == TODOS else self.status,
             busca=busca,
@@ -57,6 +63,27 @@ class Filtros:
 
 PADRAO_ATIVOS = Filtros()
 PADRAO_TODOS = Filtros(ciclo=TODOS, status=TODOS)
+
+
+def ler_area(texto: str, areas) -> int | str | None:
+    """Área escolhida, se estiver entre as opções; senão, nenhuma."""
+    if texto == selectors.AREA_GERAL:
+        return texto
+    return pk if (pk := inteiro(texto)) in {area.pk for area in areas} else None
+
+
+def ler_dimensao(request) -> tuple[int | str | None, dict]:
+    """Filtro de dimensão das telas de KRs: (valor, contexto do template)."""
+    opcoes = [
+        (d.pk, f"{d.nome} — arquivada" if d.arquivado else d.nome)
+        for d in cadastros.listar_dimensoes()
+    ]
+    opcoes.append((selectors.SEM_DIMENSAO, "Sem dimensão"))
+    texto = request.GET.get("dimensao", "").strip()
+    dimensao = texto if texto == selectors.SEM_DIMENSAO else inteiro(texto)
+    if dimensao not in dict(opcoes):
+        dimensao = None
+    return dimensao, {"dimensao": dimensao, "opcoes_dimensao": opcoes}
 
 
 def ler(request, escopo: EscopoAcesso, padrao: Filtros = PADRAO_ATIVOS) -> tuple[Filtros, dict]:
@@ -81,6 +108,9 @@ def ler(request, escopo: EscopoAcesso, padrao: Filtros = PADRAO_ATIVOS) -> tuple
     if ciclo not in ciclos | {HOJE, TODOS}:
         ciclo = padrao.ciclo
 
+    areas = list(cadastros.listar_areas(escopo, empresa_id))
+    area = ler_area(valor("area"), areas)
+
     owners = list(selectors.owners_e_responsaveis(escopo, empresa_id)["owners"])
     owner_id = inteiro(valor("owner"))
     if owner_id not in {owner.pk for owner in owners}:
@@ -90,7 +120,9 @@ def ler(request, escopo: EscopoAcesso, padrao: Filtros = PADRAO_ATIVOS) -> tuple
     if status not in {*Objetivo.Status.values, TODOS}:
         status = TODOS if "status" in request.GET else padrao.status
 
-    filtros = Filtros(empresa_id=empresa_id, ciclo=ciclo, owner_id=owner_id, status=status)
+    filtros = Filtros(
+        empresa_id=empresa_id, ciclo=ciclo, area=area, owner_id=owner_id, status=status
+    )
     return filtros, {
         "filtros": filtros,
         "filtros_qs": filtros.qs(),
@@ -98,6 +130,8 @@ def ler(request, escopo: EscopoAcesso, padrao: Filtros = PADRAO_ATIVOS) -> tuple
         "empresas": empresas,
         "grupos_ciclo": grupos_ciclo,
         "ciclo_id": filtros.ciclo_id,
+        "areas": areas,
+        "area_atual": area,
         "owners": owners,
         "status_opcoes": Objetivo.Status.choices,
     }

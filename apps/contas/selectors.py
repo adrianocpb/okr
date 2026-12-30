@@ -3,7 +3,7 @@
 from django.db.models import Prefetch, Q, QuerySet
 
 from apps.cadastros.models import Empresa
-from apps.contas.models import Usuario
+from apps.contas.models import Usuario, VinculoUsuarioEmpresa
 from apps.core.acesso import EscopoAcesso
 from apps.core.erros import AcessoNegado
 from apps.core.texto import chave_busca
@@ -21,7 +21,16 @@ def _usuarios_visiveis(escopo: EscopoAcesso) -> QuerySet:
             "empresas",
             queryset=escopo.filtrar(Empresa.objects.order_by("sigla"), campo="id"),
             to_attr="empresas_visiveis",
-        )
+        ),
+        Prefetch(
+            "vinculos",
+            queryset=escopo.filtrar(
+                VinculoUsuarioEmpresa.objects.select_related("empresa")
+                .prefetch_related("areas")
+                .order_by("empresa__sigla")
+            ),
+            to_attr="vinculos_visiveis",
+        ),
     )
 
 

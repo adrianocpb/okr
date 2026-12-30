@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}Mapa{% endblock %}
+
+{% block conteudo %}
+  <nav class="trilha" aria-label="Trilha"><a href="{% url 'painel:painel' %}?{{ qs_compartilhado }}">Voltar ao painel</a></nav>
+  <h1>Mapa dos OKRs</h1>
+  <p class="introducao">Como os objetivos se ligam: empresa, objetivo anual, objetivos dos trimestres e bimestres, KRs e iniciativas. Ao escolher um ciclo anual, os ciclos menores dele também aparecem.</p>
+
+  {% include "okrs/_filtros.html" %}
+
+  <section class="cartao" aria-labelledby="titulo-mapa">
+    <div class="cabecalho-secao">
+      <h2 id="titulo-mapa">{{ mapa.total_objetivos }} objetivo{{ mapa.total_objetivos|pluralize }} e {{ mapa.total_krs }} KR{{ mapa.total_krs|pluralize }}</h2>
+      <div class="mapa-niveis" role="group" aria-label="Mostrar até" data-niveis hidden>
+        <span class="texto-suave">Mostrar até</span>
+        <button type="button" class="botao botao--pequeno" data-nivel="1">Objetivos</button>
+        <button type="button" class="botao botao--pequeno" data-nivel="2">KRs</button>
+        <button type="button" class="botao botao--pequeno" data-nivel="3">Iniciativas</button>
+      </div>
+    </div>
+    {% if mapa.empresas %}
+      <div class="mapa" tabindex="0" role="region" aria-label="Mapa dos OKRs" data-mapa>
+        <ul class="mapa__raiz">
+          {% for no in mapa.empresas %}{% include "painel/_mapa_no.html" %}{% endfor %}
+        </ul>
+      </div>
+    {% else %}
+      <p class="texto-suave">{% if dimensao %}Nenhum KR com esses filtros.{% else %}Nenhum objetivo com esses filtros.{% endif %} Para ver ciclos que ainda não começaram ou já terminaram, escolha <a href="?ciclo=todos&amp;status=ativo">todos os ciclos</a>.</p>
+    {% endif %}
+  </section>
+  <script src="{% static 'js/mapa.js' %}" defer></script>
+{% endblock %}

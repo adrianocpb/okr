@@ -77,7 +77,8 @@ Cadastro único [Decidido em 24/12/2026]: não existe mais um cadastro de Pessoa
 | RF-07 | Cadastrar usuário com nome, e-mail (único, usado para entrar), **empresas** (uma ou mais) e se é **Administrador**. A empresa é obrigatória para quem não é Administrador. Empresas arquivadas não recebem novos vínculos; vínculos existentes são mantidos. Só o Administrador cadastra e edita usuários e empresas. |
 | RF-08 | Editar, desativar e reativar usuário, e redefinir a senha. Um usuário desativado não entra no sistema nem recebe novas responsabilidades, mas continua exibido nos registros históricos. |
 | RF-09 | Consultar as responsabilidades de um usuário: objetivos como Owner ou Sponsor, KRs e iniciativas como responsável. Colegas das mesmas empresas podem consultar; o histórico do cadastro é só do Administrador. |
-| RF-10 | **O que cada um vê**: o usuário só vê e altera ciclos, objetivos, KRs, iniciativas e auditoria das empresas às quais está vinculado. O Administrador vê todas. Para ser Owner, Sponsor ou responsável, qualquer usuário (inclusive Administrador) precisa estar vinculado à empresa. |
+| RF-10 | **O que cada um vê**: o usuário só vê e altera ciclos, objetivos, KRs, iniciativas e auditoria das empresas às quais está vinculado. O Administrador vê todas, assim como quem tem **Ver todas as empresas** (inclui as criadas depois, mas não dá acesso aos cadastros). Para ser Owner, Sponsor ou responsável, qualquer usuário (inclusive Administrador) precisa estar vinculado à empresa. |
+| RF-10a | **Acesso por área** (30/12/2026): em cada empresa vinculada, o usuário vê os objetivos da **empresa toda** e, além deles, os de **todas as áreas** (inclusive as criadas depois), os das **áreas marcadas** ou nenhum outro. Marcar uma área inclui a empresa; deixar só a empresa pede confirmação ao salvar. Quem tem áreas marcadas consulta os objetivos da empresa toda sem alterá-los; quem tem só a empresa os altera. Owner, Sponsor e responsáveis sempre veem e alteram o objetivo em que participam. O que é de outra área não aparece em nenhuma tela, nem na auditoria. Ciclos só são alterados por quem vê todas as áreas da empresa. |
 
 ### 3.3. Ciclos
 
@@ -96,6 +97,7 @@ Cadastro único [Decidido em 24/12/2026]: não existe mais um cadastro de Pessoa
 | ID | Requisito |
 |---|---|
 | RF-16 | Cadastrar objetivo com: título (obrigatório), descrição, empresa (obrigatória), ciclo (obrigatório, **da mesma empresa**), **Owner** (obrigatório), **Sponsor** (obrigatório) e status. |
+| RF-16a | **Área** (30/12/2026): cada empresa cadastra suas áreas, com nome único na empresa; só o Administrador cria, renomeia, arquiva e reativa. O objetivo pode ter uma área da própria empresa; sem área, é da **empresa toda**. KRs e iniciativas seguem a área do objetivo. A área limita o acesso (RF-10a). Área arquivada não recebe novos objetivos, e os atuais não mudam. |
 | RF-17 | O **período** do objetivo é sempre o período do seu ciclo; o objetivo não tem datas próprias. [Decidido em Q-04] |
 | RF-18 | Status do objetivo (ciclo de vida, manual): *Rascunho*, *Ativo*, *Concluído*, *Cancelado*. Cancelar ou concluir exige comentário. |
 | RF-19 | Vincular explicitamente um objetivo trimestral a um ou mais objetivos anuais (relação de desdobramento). O vínculo é **opcional**: um objetivo trimestral pode existir sem objetivo anual. |
@@ -108,6 +110,7 @@ Cadastro único [Decidido em 24/12/2026]: não existe mais um cadastro de Pessoa
 | ID | Requisito |
 |---|---|
 | RF-23 | Cadastrar KR com: título (obrigatório), descrição, objetivo (obrigatório), **responsável principal** (obrigatório), tipo de medição, unidade, direção ou regra, valor inicial, meta e casas decimais, conforme o tipo (ver seção 7). |
+| RF-23a | **Dimensão** do KR (30/12/2026), opcional, escolhida em um cadastro único para todas as empresas. Começa com Financeiro, Mercado, Atividade, Pessoas e Inovação; só o Administrador cria, renomeia, arquiva e reativa. Dimensão arquivada não recebe novos KRs, e os atuais não mudam. |
 | RF-24 | **O KR não possui campos de Owner nem de Sponsor.** |
 | RF-25 | O valor atual do KR **não é digitado no cadastro**: é sempre o valor do check-in vigente mais recente (ver seção 8). |
 | RF-26 | Status do KR (ciclo de vida, manual): *Ativo*, *Concluído*, *Cancelado*. A **situação de acompanhamento** vem do último check-in (ver 7.3). |
@@ -151,9 +154,11 @@ RF-57a (28/12/2026): a tela **Atualizar** tem duas abas, **KRs** e **Iniciativas
 | ID | Requisito |
 |---|---|
 | RF-42 | Visão consolidada de objetivos e KRs, com filtros combináveis por **empresa**, **ciclo**, **Owner** e **status do objetivo**. Os mesmos filtros valem no Painel, em Objetivos e em KRs, e acompanham a passagem de uma tela para outra. O filtro **ciclo** oferece "Em andamento hoje", "Todos os ciclos" e os ciclos da empresa escolhida [Decisão de 28/12/2026; substitui o filtro por intervalo de datas da Q-20]. |
+| RF-42a | Filtro por **área** no Painel, em Objetivos, em KRs, no Mapa e em Atualizar (inclui "Empresa toda", para objetivos sem área), e por **dimensão** em KRs, no Mapa e em Atualizar KRs. [30/12/2026] |
 | RF-43 | Cada KR exibe seu progresso **individualmente**, com valor atual, meta e unidade próprios. |
 | RF-43a | O painel é a página inicial. Padrão: objetivos **ativos** dos ciclos **em andamento hoje**. Mostra os totais de objetivos e de KRs (clicáveis, levam às listas com os mesmos filtros), os KRs por situação (cada situação abre os KRs correspondentes), a comparação por empresa, os 5 objetivos mais críticos e **Agir agora** (ver 7.6) [Revisto em 28/12/2026]. |
 | RF-43b | A tela **KRs** lista, só para consulta, os KRs não cancelados dos objetivos filtrados, do mais crítico para o menos crítico, com filtros por situação e por check-in atrasado. [28/12/2026] Cada KR mostra quantas iniciativas estão vinculadas a ele e quantas foram concluídas, e um filtro separa os KRs com e sem iniciativas; as canceladas não contam. [29/12/2026] |
+| RF-43c | A página **Mapa** mostra, só para consulta, a árvore empresa → objetivo anual → objetivos dos ciclos menores vinculados → KRs → iniciativas (não canceladas), com os filtros comuns e o de dimensão. Um ciclo anual traz também os ciclos menores dele. O objetivo anual fora dos filtros aparece tracejado quando algum objetivo exibido contribui para ele; quem contribui para mais de um anual aparece em cada um. [30/12/2026] |
 | RF-44 | O agrupamento por objetivo, empresa ou ciclo exibe **contagens por situação** (por exemplo, "3 no ritmo, 1 em risco, 1 sem check-in"), **nunca média ou soma de percentuais** de KRs distintos. Não haverá indicador numérico agregado por objetivo [Decidido em Q-09]. |
 | RF-45 | Cada KR exibe uma **cor de progresso** que migra do vermelho ao verde conforme se aproxima da meta (ver 7.5); alertas visuais (ver 7.6) são destacados no dashboard e nas telas de objetivo e KR. [Decidido em Q-12] |
 | RF-46 | Gráfico de evolução de cada KR ao longo dos check-ins, com a meta e a linha de base. |
@@ -212,15 +217,19 @@ Todos os registros possuem: `id`, `criado_em`, `atualizado_em`. As entidades edi
 
 **Empresa**: nome (único), sigla (única), arquivada.
 
+**Área**: empresa, nome (único na empresa), arquivada.
+
+**Dimensão**: nome (único), arquivada.
+
 **Usuario**: nome, e-mail (único, usado para entrar), empresas vinculadas, administrador, ativo.
 
 **Ciclo**: **empresa**, tipo (ANUAL | TRIMESTRAL), ano, trimestre (1–4, só trimestral), data de início, data de fim, ciclo anual (só trimestral), situação.
 
-**Objetivo**: empresa, ciclo, título, descrição, owner, sponsor, status, comentário de status, arquivado.
+**Objetivo**: empresa, ciclo, área (opcional), título, descrição, owner, sponsor, status, comentário de status, arquivado.
 
 **VinculoObjetivo**: objetivo anual, objetivo trimestral, criado em/por. Restrição única no par.
 
-**ResultadoChave (KR)**: objetivo, título, descrição, **responsável**, tipo de medição, unidade, direção/regra, valor inicial, meta, limite inferior/superior (faixa), casas decimais, frequência de check-in (dias, padrão 14), status.
+**ResultadoChave (KR)**: objetivo, título, descrição, **responsável**, dimensão (opcional), tipo de medição, unidade, direção/regra, valor inicial, meta, limite inferior/superior (faixa), casas decimais, frequência de check-in (dias, padrão 14), status.
 
 **Marco**: KR, descrição, ordem, prazo (opcional).
 

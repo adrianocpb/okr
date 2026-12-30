@@ -21,15 +21,17 @@ from apps.acompanhamento.linha_do_tempo import CATEGORIAS, linha_do_tempo
 from apps.acompanhamento.models import CheckIn
 from apps.acompanhamento.selectors import situacoes_em_lote
 from apps.cadastros import selectors as cadastros
+from apps.cadastros.services import exigir_empresa_inteira
 from apps.core.acesso import ator_da_requisicao, escopo_da_requisicao
 from apps.core.erros import AcessoNegado
 from apps.core.views_apoio import executar, filtros, inteiro, pagina
 from apps.okrs import selectors as okrs
+from apps.okrs.filtros import ler_area, ler_dimensao
 
 
 def checkin_novo(request, kr_pk):
     escopo = escopo_da_requisicao(request)
-    kr = okrs.obter_kr(escopo, kr_pk)
+    kr = okrs.kr_para_alterar(escopo, kr_pk)
     hoje = timezone.localdate()
     form = CheckInForm(request.POST or None, kr=kr, hoje=hoje, usuario=request.user)
     if request.method == "POST" and form.is_valid():
@@ -58,7 +60,7 @@ def checkin_retificar(request, pk):
     original = CheckIn.objects.select_related("autor_informado").filter(pk=pk).first()
     if original is None:
         raise AcessoNegado()
-    kr = okrs.obter_kr(escopo, original.kr_id)
+    kr = okrs.kr_para_alterar(escopo, original.kr_id)
     hoje = timezone.localdate()
     form = CheckInForm(
         request.POST or None, kr=kr, hoje=hoje, original=original, usuario=request.user
@@ -91,15 +93,19 @@ def atualizar_krs(request):
     """Aba KRs da tela Atualizar: vários check-ins de uma vez."""
     escopo = escopo_da_requisicao(request)
     hoje = timezone.localdate()
-    lista = _ler_filtros(request, "atrasados")
+    lista = _ler_filtros(request, escopo, "atrasados", "dimensao")
+    dimensao, contexto_dimensao = ler_dimensao(request)
 
     if request.method == "POST":
         krs = _itens_enviados(request, "kr", okrs.krs_para_checkin, escopo, hoje)
         situacoes_em_lote(krs, hoje)
     else:
-        krs = list(okrs.krs_para_checkin(escopo, hoje, **lista["recorte"]))
+        buscar = partial(okrs.krs_para_checkin, dimensao=dimensao)
+        krs = list(buscar(escopo, hoje, **lista["recorte"]))
         if not krs:
-            lista.update(_explicar_vazio(okrs.krs_para_checkin, escopo, hoje, lista["recorte"]))
+            lista.update(
+                _explicar_vazio(buscar, okrs.krs_para_checkin, escopo, hoje, lista["recorte"])
+            )
         situacoes_em_lote(krs, hoje)
         if lista["filtros"]["atrasados"] == "1":
             krs = [kr for kr in krs if kr.situacao.atrasado]
@@ -122,6 +128,7 @@ def atualizar_krs(request):
             return redirect(request.get_full_path())
     pessoas = okrs.owners_e_responsaveis(escopo, lista["empresa_id"])
     contexto = {"aba": "krs", "geral": geral, "linhas": linhas, **lista, **pessoas}
+    contexto |= contexto_dimensao
     return _tela_atualizar(request, "acompanhamento/atualizar_krs.html", contexto, escopo, hoje)
 
 
@@ -129,7 +136,7 @@ def atualizar_iniciativas(request):
     """Aba Iniciativas da tela Atualizar: status e comentário de várias de uma vez."""
     escopo = escopo_da_requisicao(request)
     hoje = timezone.localdate()
-    lista = _ler_filtros(request, "situacao")
+    lista = _ler_filtros(request, escopo, "situacao")
 
     if request.method == "POST":
         iniciativas = _itens_enviados(
@@ -139,7 +146,8 @@ def atualizar_iniciativas(request):
         buscar = partial(okrs.iniciativas_para_atualizar, situacao=lista["filtros"]["situacao"])
         iniciativas = list(buscar(escopo, hoje, **lista["recorte"]))
         if not iniciativas:
-            lista.update(_explicar_vazio(buscar, escopo, hoje, lista["recorte"]))
+            base = okrs.iniciativas_para_atualizar
+            lista.update(_explicar_vazio(buscar, base, escopo, hoje, lista["recorte"]))
         iniciativas = _paginar(request, iniciativas, lista)
     for iniciativa in iniciativas:
         iniciativa.atrasada = iniciativa.atrasada_em(hoje)
@@ -164,21 +172,27 @@ def atualizar_iniciativas(request):
 # Apoio às duas abas da tela Atualizar.
 
 
-def _ler_filtros(request, *proprios) -> dict:
+def _ler_filtros(request, escopo, *proprios) -> dict:
     """Filtros da tela. `proprios`: os que só existem na aba atual."""
-    valores, filtros_qs = filtros(request, "empresa", "owner", "responsavel", "ciclo", *proprios)
+    valores, filtros_qs = filtros(
+        request, "empresa", "area", "owner", "responsavel", "ciclo", *proprios
+    )
     recorte = {
         f"{nome}_id": inteiro(valores[nome])
         for nome in ("empresa", "owner", "responsavel", "ciclo")
     }
+    areas = list(cadastros.listar_areas(escopo, recorte["empresa_id"]))
+    recorte["area"] = ler_area(valores["area"], areas)
     # O responsável não acompanha a troca de aba: a lista de nomes é outra.
-    comuns = {n: valores[n] for n in ("empresa", "owner", "ciclo") if valores[n]}
+    comuns = {n: valores[n] for n in ("empresa", "area", "owner", "ciclo") if valores[n]}
     return {
         "filtros": valores,
         "filtrado": any(valores.values()),
         "filtros_qs": filtros_qs,
         "abas_qs": urlencode(comuns),
         "recorte": recorte,
+        "areas": areas,
+        "area_atual": recorte["area"],
         **recorte,
     }
 
@@ -195,13 +209,16 @@ def _itens_enviados(request, campo, buscar, escopo, hoje) -> list:
     return itens
 
 
-def _explicar_vazio(buscar, escopo, hoje, recorte) -> dict:
-    """Por que a lista veio vazia: o próximo ciclo a começar ou o ciclo sem itens."""
+def _explicar_vazio(buscar, base, escopo, hoje, recorte) -> dict:
+    """Por que a lista veio vazia: o próximo ciclo a começar ou o ciclo sem itens.
+
+    `buscar` já traz os filtros próprios da aba; `base` é a mesma busca sem eles.
+    """
     if not recorte["ciclo_id"]:
         futuros = buscar(escopo, hoje, ciclos_futuros=True, **recorte)
         proximo = futuros.order_by("objetivo__ciclo__data_inicio", "id").first()
         return {"proximo_ciclo": proximo and proximo.objetivo.ciclo}
-    if buscar(escopo, hoje, ciclo_id=recorte["ciclo_id"]).exists():
+    if base(escopo, hoje, ciclo_id=recorte["ciclo_id"]).exists():
         return {}
     ciclos = cadastros.listar_ciclos(escopo).filter(pk=recorte["ciclo_id"])
     return {"ciclo_vazio": ciclos.first()}
@@ -255,7 +272,7 @@ def _gravar_lote(request, geral, linhas, registrar, escopo, hoje) -> int:
 
 def atualizacao_nova(request, iniciativa_pk):
     escopo = escopo_da_requisicao(request)
-    iniciativa = okrs.obter_iniciativa(escopo, iniciativa_pk)
+    iniciativa = okrs.iniciativa_para_alterar(escopo, iniciativa_pk)
     hoje = timezone.localdate()
     form = AtualizacaoIniciativaForm(
         request.POST or None, iniciativa=iniciativa, hoje=hoje, usuario=request.user
@@ -282,11 +299,12 @@ def atualizacao_nova(request, iniciativa_pk):
 
 
 def linha_do_tempo_objetivo(request, objetivo_pk):
-    objetivo = okrs.obter_objetivo(escopo_da_requisicao(request), objetivo_pk)
+    escopo = escopo_da_requisicao(request)
+    objetivo = okrs.obter_objetivo(escopo, objetivo_pk)
     categoria = request.GET.get("tipo", "")
     if categoria not in CATEGORIAS:
         categoria = ""
-    itens = linha_do_tempo(objetivo, categoria)
+    itens = linha_do_tempo(objetivo, categoria, escopo)
     return render(
         request,
         "acompanhamento/linha_do_tempo.html",
@@ -306,6 +324,7 @@ def linha_do_tempo_objetivo(request, objetivo_pk):
 def ciclo_encerrar(request, pk):
     escopo = escopo_da_requisicao(request)
     ciclo = cadastros.obter_ciclo(escopo, pk)
+    exigir_empresa_inteira(escopo, ciclo.empresa_id)
     hoje = timezone.localdate()
     motivo = encerramento.motivo_para_nao_encerrar(ciclo, hoje)
     if motivo:

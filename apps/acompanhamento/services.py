@@ -115,7 +115,7 @@ def _resolver_autor(dados: dict) -> dict:
 def registrar_checkin(
     *, kr_id: int, dados: dict, ator: Ator, escopo: EscopoAcesso, hoje: date | None = None
 ) -> CheckIn:
-    kr = okrs.obter_kr(escopo, kr_id)
+    kr = okrs.kr_para_alterar(escopo, kr_id)
     dados = _resolver_autor(dados)
     _validar(kr, dados, hoje or timezone.localdate())
     return _gravar(kr, dados, ator, retifica=None)
@@ -167,7 +167,7 @@ def retificar_checkin(
     original = CheckIn.objects.select_related("kr").filter(pk=checkin_id).first()
     if original is None:
         raise ErroDeNegocio("Check-in não encontrado.")
-    kr = okrs.obter_kr(escopo, original.kr_id)
+    kr = okrs.kr_para_alterar(escopo, original.kr_id)
     if original.retificado:
         raise ErroDeNegocio("Este check-in já foi retificado. Retifique a versão mais recente.")
     dados = _resolver_autor(dados)
@@ -194,7 +194,7 @@ def registrar_atualizacao(
     """Registra o acompanhamento da execução. O status informado passa a ser o
     status da iniciativa (com registro no histórico de alterações)."""
     hoje = hoje or timezone.localdate()
-    iniciativa = okrs.obter_iniciativa(escopo, iniciativa_id)
+    iniciativa = okrs.iniciativa_para_alterar(escopo, iniciativa_id)
     if iniciativa.status == Iniciativa.Status.CANCELADA:
         raise ErroDeNegocio("Iniciativa cancelada não recebe atualizações.")
     dados = _resolver_autor(dados)

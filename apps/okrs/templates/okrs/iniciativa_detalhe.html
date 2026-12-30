@@ -10,10 +10,12 @@
 
   <div class="cabecalho-pagina">
     <h1><span class="texto-suave">Iniciativa ·</span> {{ iniciativa.titulo }}</h1>
+    {% if pode_alterar %}
     <div class="acoes">
       {% if iniciativa.status != "cancelada" %}<a class="botao botao--primario" href="{% url 'acompanhamento:atualizacao_nova' iniciativa.pk %}">Registrar atualização</a>{% endif %}
       <a class="botao" href="{% url 'okrs:iniciativa_editar' iniciativa.pk %}">Editar</a>
     </div>
+    {% endif %}
   </div>
 
   {% if atrasada %}

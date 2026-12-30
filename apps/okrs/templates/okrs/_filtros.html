@@ -1,7 +1,8 @@
 {% load l10n %}{% comment %} Filtros comuns ao Painel, a Objetivos e a KRs (contexto de `okrs/filtros.py`).
    js/filtros.js aplica a escolha na hora e guarda o recorte para o menu e as telas de detalhe.
    Opcionais: com_busca + busca; situacao_atual e atrasados (KRs), mantidos ao trocar um filtro;
-   opcoes_iniciativas (KRs): (valor, rótulo, escolhida).
+   opcoes_iniciativas (KRs): (valor, rótulo, escolhida);
+   opcoes_dimensao + dimensao (KRs e Mapa).
 {% endcomment %}
 <form method="get" class="filtros" role="search" aria-label="Filtros" data-filtros="{% if filtrado %}{{ filtros_qs }}{% endif %}">
   {% if com_busca %}<label>Buscar
@@ -20,6 +21,7 @@
       {% include "_opcoes_ciclo.html" %}
     </select>
   </label>
+  {% include "okrs/_filtro_area.html" with empresa_id=filtros.empresa_id %}
   <label>Owner
     <select name="owner">
       <option value="">Todos</option>
@@ -32,6 +34,7 @@
       {% for valor, rotulo in status_opcoes %}<option value="{{ valor }}"{% if valor == filtros.status %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}
     </select>
   </label>
+  {% if opcoes_dimensao %}{% include "okrs/_filtro_dimensao.html" %}{% endif %}
   {% if opcoes_iniciativas %}<label>Iniciativas
     <select name="iniciativas">
       {% for valor, rotulo, escolhida in opcoes_iniciativas %}<option value="{{ valor }}"{% if escolhida %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}

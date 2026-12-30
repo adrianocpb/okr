@@ -25,6 +25,10 @@ from apps.okrs.forms import (
 )
 
 
+def _pode_alterar(escopo, objetivo) -> bool:
+    return objetivo.pk in selectors.alteraveis(escopo, [objetivo.pk])
+
+
 def _inteiro(valor: str) -> int | None:
     return int(valor) if valor.isdigit() else None
 
@@ -47,22 +51,24 @@ def objetivo_lista(request):
 
 
 def objetivo_detalhe(request, pk):
-    objetivo = selectors.obter_objetivo(escopo_da_requisicao(request), pk)
+    escopo = escopo_da_requisicao(request)
+    objetivo = selectors.obter_objetivo(escopo, pk)
     krs = selectors.krs_do_objetivo(objetivo)
     return render(
         request,
         "okrs/objetivo_detalhe.html",
         {
             "objetivo": objetivo,
-            "vinculos": selectors.vinculos_do_objetivo(objetivo),
-            "form_vinculo": VinculoForm(objetivo=objetivo),
+            "pode_alterar": _pode_alterar(escopo, objetivo),
+            "vinculos": selectors.vinculos_do_objetivo(escopo, objetivo),
+            "form_vinculo": VinculoForm(objetivo=objetivo, escopo=escopo),
             "krs": krs,
             "sem_kr_ativo": objetivo.status == objetivo.Status.ATIVO
             and not objetivo.ciclo.fechado
             and not any(kr.status == kr.Status.ATIVO for kr in krs),
             "iniciativas": selectors.iniciativas_do_objetivo(objetivo),
-            "desdobramento": selectors.desdobramento_trimestral(objetivo),
-            "historico": historico_legivel(objetivo),
+            "desdobramento": selectors.desdobramento_trimestral(escopo, objetivo),
+            "historico": historico_legivel(objetivo, escopo),
         },
     )
 
@@ -81,7 +87,7 @@ def objetivo_novo(request):
     inicial = {}
     if _inteiro(request.GET.get("ciclo", "")):
         inicial["ciclo"] = int(request.GET["ciclo"])
-    form = ObjetivoForm(request.POST or None, initial=inicial, empresa=empresa)
+    form = ObjetivoForm(request.POST or None, initial=inicial, empresa=empresa, escopo=escopo)
     if request.method == "POST" and form.is_valid():
         objetivo = _executar(
             form,
@@ -102,7 +108,7 @@ def objetivo_novo(request):
 
 def objetivo_cancelar(request, pk):
     escopo = escopo_da_requisicao(request)
-    objetivo = selectors.obter_objetivo(escopo, pk)
+    objetivo = selectors.objetivo_para_alterar(escopo, pk)
     form = CancelarObjetivoForm(request.POST or None, initial={"versao": objetivo.versao})
     if request.method == "POST" and form.is_valid():
         cancelado = _executar(
@@ -126,7 +132,7 @@ def objetivo_excluir(request, pk):
     if not request.user.administrador:
         raise PermissionDenied
     escopo = escopo_da_requisicao(request)
-    objetivo = selectors.obter_objetivo(escopo, pk)
+    objetivo = selectors.objetivo_para_alterar(escopo, pk)
     motivo = services.motivo_para_nao_excluir(objetivo)
     if request.method == "POST" and not motivo:
         try:
@@ -150,11 +156,12 @@ def objetivo_excluir(request, pk):
 
 def objetivo_editar(request, pk):
     escopo = escopo_da_requisicao(request)
-    objetivo = selectors.obter_objetivo(escopo, pk)
+    objetivo = selectors.objetivo_para_alterar(escopo, pk)
     inicial = {
         "titulo": objetivo.titulo,
         "descricao": objetivo.descricao,
         "ciclo": objetivo.ciclo_id,
+        "area": objetivo.area_id,
         "owner": objetivo.owner_id,
         "sponsor": objetivo.sponsor_id,
         "status": objetivo.status,
@@ -162,7 +169,11 @@ def objetivo_editar(request, pk):
         "versao": objetivo.versao,
     }
     form = ObjetivoForm(
-        request.POST or None, initial=inicial, empresa=objetivo.empresa, objetivo=objetivo
+        request.POST or None,
+        initial=inicial,
+        empresa=objetivo.empresa,
+        objetivo=objetivo,
+        escopo=escopo,
     )
     if request.method == "POST" and form.is_valid():
         atualizado = _executar(
@@ -188,8 +199,8 @@ def objetivo_editar(request, pk):
 @require_POST
 def objetivo_vincular(request, pk):
     escopo = escopo_da_requisicao(request)
-    objetivo = selectors.obter_objetivo(escopo, pk)
-    form = VinculoForm(request.POST, objetivo=objetivo)
+    objetivo = selectors.objetivo_para_alterar(escopo, pk)
+    form = VinculoForm(request.POST, objetivo=objetivo, escopo=escopo)
     if not form.is_valid():
         messages.error(request, "Selecione um objetivo anual disponível.")
         return redirect("okrs:objetivo_detalhe", pk=pk)
@@ -227,7 +238,7 @@ def objetivo_desvincular(request, pk, vinculo_pk):
 
 def kr_novo(request, objetivo_pk):
     escopo = escopo_da_requisicao(request)
-    objetivo = selectors.obter_objetivo(escopo, objetivo_pk)
+    objetivo = selectors.objetivo_para_alterar(escopo, objetivo_pk)
     if objetivo.encerrado:
         raise ErroDeNegocio("Objetivo concluído ou cancelado não recebe novos KRs.")
     form = KRForm(request.POST or None, objetivo=objetivo)
@@ -252,7 +263,9 @@ def kr_novo(request, objetivo_pk):
 
 
 def kr_detalhe(request, pk):
-    kr = selectors.obter_kr(escopo_da_requisicao(request), pk)
+    escopo = escopo_da_requisicao(request)
+    kr = selectors.obter_kr(escopo, pk)
+    pode_alterar = _pode_alterar(escopo, kr.objetivo)
     serie = serie_do_kr(kr)
     return render(
         request,
@@ -265,7 +278,9 @@ def kr_detalhe(request, pk):
             "serie": serie,
             "desenho": desenhar(serie, timezone.localdate()) if serie.pontos else None,
             "iniciativas": selectors.iniciativas_do_kr(kr),
-            "pode_registrar": not kr.objetivo.ciclo.fechado
+            "pode_alterar": pode_alterar,
+            "pode_registrar": pode_alterar
+            and not kr.objetivo.ciclo.fechado
             and kr.status != kr.Status.CANCELADO
             and kr.objetivo.status != kr.objetivo.Status.CANCELADO,
             "marcos": kr.marcos.all(),
@@ -277,7 +292,7 @@ def kr_detalhe(request, pk):
 
 def kr_editar(request, pk):
     escopo = escopo_da_requisicao(request)
-    kr = selectors.obter_kr(escopo, pk)
+    kr = selectors.kr_para_alterar(escopo, pk)
     form = KRForm(request.POST or None, objetivo=kr.objetivo, kr=kr)
     if request.method == "POST" and form.is_valid():
         atualizado = _executar(
@@ -341,7 +356,7 @@ def marco_remover(request, pk, marco_pk):
 
 def iniciativa_nova(request, objetivo_pk):
     escopo = escopo_da_requisicao(request)
-    objetivo = selectors.obter_objetivo(escopo, objetivo_pk)
+    objetivo = selectors.objetivo_para_alterar(escopo, objetivo_pk)
     if objetivo.encerrado:
         raise ErroDeNegocio("Objetivo concluído ou cancelado não recebe novas iniciativas.")
     inicial = {}
@@ -370,7 +385,8 @@ def iniciativa_nova(request, objetivo_pk):
 
 
 def iniciativa_detalhe(request, pk):
-    iniciativa = selectors.obter_iniciativa(escopo_da_requisicao(request), pk)
+    escopo = escopo_da_requisicao(request)
+    iniciativa = selectors.obter_iniciativa(escopo, pk)
     iniciativa.atrasada = iniciativa.atrasada_em(timezone.localdate())
     return render(
         request,
@@ -378,6 +394,7 @@ def iniciativa_detalhe(request, pk):
         {
             "iniciativa": iniciativa,
             "objetivo": iniciativa.objetivo,
+            "pode_alterar": _pode_alterar(escopo, iniciativa.objetivo),
             "atrasada": iniciativa.atrasada,
             "krs": iniciativa.krs.order_by("id"),
             "atualizacoes": atualizacoes_da_iniciativa(iniciativa),
@@ -388,7 +405,7 @@ def iniciativa_detalhe(request, pk):
 
 def iniciativa_editar(request, pk):
     escopo = escopo_da_requisicao(request)
-    iniciativa = selectors.obter_iniciativa(escopo, pk)
+    iniciativa = selectors.iniciativa_para_alterar(escopo, pk)
     form = IniciativaForm(request.POST or None, objetivo=iniciativa.objetivo, iniciativa=iniciativa)
     if request.method == "POST" and form.is_valid():
         atualizada = _executar(

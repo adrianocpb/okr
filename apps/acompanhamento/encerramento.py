@@ -19,6 +19,7 @@ from django.utils import timezone
 from apps.acompanhamento.selectors import SituacaoProgresso, situacoes_em_lote
 from apps.cadastros import selectors as cadastros
 from apps.cadastros.models import Ciclo
+from apps.cadastros.services import exigir_empresa_inteira
 from apps.core import services as core_services
 from apps.core.acesso import Ator, EscopoAcesso
 from apps.core.erros import ErroDeNegocio
@@ -103,6 +104,7 @@ def encerrar_ciclo(
     """Encerra o ciclo. `avaliacoes`: id do objetivo → {"nota", "aprendizado"}."""
     hoje = hoje or timezone.localdate()
     ciclo = cadastros.obter_ciclo(escopo, ciclo_id)
+    exigir_empresa_inteira(escopo, ciclo.empresa_id)
     motivo = motivo_para_nao_encerrar(ciclo, hoje)
     if motivo:
         raise ErroDeNegocio(motivo)
@@ -157,6 +159,7 @@ def reabrir_ciclo(
     """Volta a aceitar mudanças. Notas e aprendizados ficam como rascunho do próximo
     encerramento e só voltam a aparecer quando o ciclo for encerrado de novo."""
     ciclo = cadastros.obter_ciclo(escopo, ciclo_id)
+    exigir_empresa_inteira(escopo, ciclo.empresa_id)
     if not ciclo.fechado:
         raise ErroDeNegocio("Este ciclo não está encerrado.")
     if not (motivo or "").strip():
